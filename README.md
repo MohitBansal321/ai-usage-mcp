@@ -13,9 +13,13 @@
 reads the history those agents already keep on your machine. No account, no API key, and nothing
 is uploaded.
 
-Claude Code deletes your transcripts after 30 days, and summing its usage lines naively
-inflates every figure 2–3×. This keeps your history in a local database and checks its own
-numbers against a second, independent read of the source.
+- **It keeps your history.** Claude Code deletes transcripts after 30 days. Every turn is
+  copied into a local database, so last quarter is still there.
+- **It gets the numbers right.** Summing Claude Code's usage lines inflates every figure two
+  to three times. `ai-usage verify` checks the totals against a second, independent read of
+  the source.
+- **It shows where usage leaks.** Re-read long contexts and lost prompt caches are found and
+  priced.
 
 ```bash
 npx ai-usage-mcp
@@ -90,12 +94,11 @@ resources, prompts and a CLI that prints the same text the tools return.
 
 ### ai-usage or ccusage?
 
-It reports the same Claude Code token counts as
-[ccusage](https://github.com/ryoppippi/ccusage), the established and broader tool: every token
-class, every day, checked against ccusage 20.0.26 on the development machine for 21–25
-September 2026. What this package adds is on top of those numbers:
+Its Claude Code token counts match [ccusage](https://github.com/ryoppippi/ccusage), the
+established and broader tool: every token class, every day, checked against ccusage 20.0.26 on
+the development machine for 21–25 September 2026. This package adds:
 
-- **Ask your agent about them** over MCP, instead of reading a table.
+- **Ask your agent about your usage** over MCP, instead of reading a table.
 - **Find and price prompt-cache breaks**, and name the likely cause.
 - **Keep history past Claude Code's 30-day cleanup**, and merge two machines.
 - **Keep reported and estimated cost apart**, never blended into one figure.
