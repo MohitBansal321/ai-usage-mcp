@@ -13,6 +13,10 @@
 reads the history those agents already keep on your machine. No account, no API key, and nothing
 is uploaded.
 
+Claude Code deletes your transcripts after 30 days, and summing its usage lines naively
+inflates every figure 2–3×. This keeps your history in a local database and checks its own
+numbers against a second, independent read of the source.
+
 ```bash
 npx ai-usage-mcp
 ```
@@ -86,13 +90,17 @@ resources, prompts and a CLI that prints the same text the tools return.
 
 ### ai-usage or ccusage?
 
-[ccusage](https://github.com/ryoppippi/ccusage) is the established tool, and a good one: it
-covers far more agents, and for a quick report across many of them, use it. Its Claude Code
-token counts and this package's agree exactly — every token class, every day, checked against
-ccusage 20.0.26 on the development machine for 21–25 September 2026 — so the choice is about
-what you want to do with the numbers. Use this one to ask your agent about them, to find and
-price cache breaks, to keep history past Claude Code's 30-day cleanup, and to keep reported and
-estimated cost apart.
+It reports the same Claude Code token counts as
+[ccusage](https://github.com/ryoppippi/ccusage), the established and broader tool: every token
+class, every day, checked against ccusage 20.0.26 on the development machine for 21–25
+September 2026. What this package adds is on top of those numbers:
+
+- **Ask your agent about them** over MCP, instead of reading a table.
+- **Find and price prompt-cache breaks**, and name the likely cause.
+- **Keep history past Claude Code's 30-day cleanup**, and merge two machines.
+- **Keep reported and estimated cost apart**, never blended into one figure.
+
+If you only want a quick report across many agents, ccusage covers more of them.
 
 ---
 
@@ -624,6 +632,12 @@ layout and the pull request checklist.
   assumptions that proved wrong
 - [docs/PUBLISHING.md](docs/PUBLISHING.md) — release process
 - [SECURITY.md](SECURITY.md) — threat model and how to report a vulnerability
+
+## Feedback
+
+If this showed you where your tokens go, a ⭐ on [GitHub](https://github.com/MohitBansal321/ai-usage-mcp)
+helps other people find it. Questions, ideas and "it did not match my numbers" reports are
+welcome in [Discussions](https://github.com/MohitBansal321/ai-usage-mcp/discussions).
 
 ## License
 

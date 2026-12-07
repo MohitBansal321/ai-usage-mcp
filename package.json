@@ -1,12 +1,8 @@
 {
   "name": "ai-usage-mcp",
-  "version": "0.17.1",
+  "version": "0.17.2",
   "mcpName": "io.github.MohitBansal321/ai-usage-mcp",
   "description": "See what Claude Code, Codex CLI and OpenCode actually cost you: tokens, cost, prompt-cache breaks and Pro/Max plan limits, from data already on your machine. Local MCP server and CLI; nothing leaves your machine.",
-  "releaseHighlight": {
-    "version": "0.17.1",
-    "text": "ai-usage report and the other CLI reads now sync first, so they never show weeks-old numbers"
-  },
   "keywords": [
     "mcp",
     "model-context-protocol",
