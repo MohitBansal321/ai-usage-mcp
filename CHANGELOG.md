@@ -7,6 +7,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.17.2] - 2026-12-07
+
+### Changed
+
+- **README leads with what only this package does.** A new opening paragraph says Claude Code
+  deletes transcripts after 30 days and that naively summed usage lines inflate figures 2–3×.
+  The "ai-usage or ccusage?" section now lists what this package adds on top of numbers that
+  match ccusage's, instead of sending readers elsewhere first. A Feedback section links to
+  Discussions. No code change.
+- Dependabot checks npm dependencies monthly instead of weekly.
+
 ## [0.17.1] - 2026-11-17
 
 ### Fixed
@@ -1165,7 +1176,8 @@ and a debug CLI. Nothing leaves the machine.
 - [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) documenting both on-disk formats as verified
   against real data, including the seven documented assumptions that turned out to be wrong.
 
-[Unreleased]: https://github.com/MohitBansal321/ai-usage-mcp/compare/v0.17.1...HEAD
+[Unreleased]: https://github.com/MohitBansal321/ai-usage-mcp/compare/v0.17.2...HEAD
+[0.17.2]: https://github.com/MohitBansal321/ai-usage-mcp/compare/v0.17.1...v0.17.2
 [0.17.1]: https://github.com/MohitBansal321/ai-usage-mcp/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/MohitBansal321/ai-usage-mcp/compare/v0.16.2...v0.17.0
 [0.16.2]: https://github.com/MohitBansal321/ai-usage-mcp/compare/v0.16.1...v0.16.2
