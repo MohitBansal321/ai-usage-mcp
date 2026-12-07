@@ -7,6 +7,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- README opening is three short bullets instead of one paragraph. No code change.
+
 ## [0.17.2] - 2026-12-07
 
 ### Changed
