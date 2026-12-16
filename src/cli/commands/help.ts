@@ -66,6 +66,9 @@ List options (sessions, models, projects, clients):
   --all-stores          Read every detected data store, not only the one the client itself uses
   --full                Ignore saved sync cursors and re-read everything
   --json                Emit JSON instead of text
+  --share               report only: an anonymised card of the aggregate shares,
+                        safe to paste in public (no session titles, branches,
+                        project paths or session ids). Not with --json/--field.
   --no-color            statusline only: no ANSI colour (NO_COLOR=1 does the same)
   --ctx-warn <n>        statusline, hook: context size where \`ctx\` turns yellow. Takes 150k,
                         1.5m or 150000. Default 150k; AI_USAGE_CTX_WARN sets it too.
@@ -120,6 +123,7 @@ Examples:
   ai-usage prune --before 2026-01-01 --yes && ai-usage vacuum
   ai-usage stats --today --field overall.cost.estimated
   ai-usage stats --today --field overall.cost.estimated --fail-over 25   # exit 1 if over
+  ai-usage report --share          # anonymised card to paste in public
   ai-usage limits
   ai-usage verify
 
@@ -140,6 +144,10 @@ Notes:
   Claude models released after the built-in table. It only fills models the table
   lacks, sends no data, and \`AI_USAGE_NO_PRICING_REFRESH=1\` disables it (as does
   \`AI_USAGE_NO_UPDATE_CHECK=1\`).
+
+  After a report on a terminal, one line asks for a GitHub star -- once per
+  machine, on stderr, never in a pipe or CI. AI_USAGE_NO_STAR_PROMPT=1 turns
+  it off. Nothing is sent anywhere.
 
   Cost from OpenCode is what OpenCode reported. Cost for Claude Code and Codex is
   an API-equivalent estimate from a versioned pricing table, because neither

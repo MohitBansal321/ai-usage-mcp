@@ -1231,6 +1231,54 @@ export function formatUsageReport(report: UsageReport): string {
   return out.join('\n');
 }
 
+/**
+ * The report as a card its owner can paste in public (`ai-usage report --share`).
+ *
+ * Anonymised by construction, not by filtering: it is built only from the
+ * aggregate shares and counts, so session titles, git branches, project paths
+ * and session ids -- all present on the report object -- cannot leak into it,
+ * however the report grows. The fixes are restated generically for the same
+ * reason: the report's own fix lines can name a session.
+ *
+ * Shares keep their basis attached. A percentage pasted without "weighted by
+ * API-equivalent price" would claim a precision about subscription limits
+ * that this package everywhere else refuses to claim.
+ */
+export function formatShareCard(report: UsageReport): string {
+  const out: string[] = [`Where my coding-agent usage went -- ${report.period}`, ''];
+  if (report.verdict === 'no-data') {
+    out.push('No usage with an estimate in this period, so there is nothing to weigh.');
+    return out.join('\n');
+  }
+  const c = report.contextCarry;
+  const r = report.cacheRebuilds;
+  out.push(
+    `- ${pct(report.wasteShare)} went to re-reading or rebuilding old context ` +
+      `(avoidable in part, not whole)`,
+  );
+  out.push(
+    `- ${pct(c.share)} re-reading context above ${c.thresholdTokens / 1000}k tokens ` +
+      `(${int(c.turns)} turns; largest context ${tokens(c.largestContextTokens)})`,
+  );
+  out.push(
+    `- ${pct(r.share)} rebuilding a lost prompt cache ` +
+      `(${int(r.count)} times, ${int(r.afterIdle)} after an idle break)`,
+  );
+  out.push(
+    `- ${int(report.turns)} turns across ${int(report.sessions)} sessions, ` +
+      `${tokens(report.totalTokens)} tokens`,
+  );
+  out.push('');
+  out.push(
+    'Shares are weighted by API-equivalent list price -- a relative measure of how ' +
+      'heavy each turn was, not money spent.',
+  );
+  out.push('');
+  out.push('Measured locally with ai-usage-mcp (nothing uploaded): npx ai-usage-mcp');
+  out.push('https://github.com/MohitBansal321/ai-usage-mcp');
+  return out.join('\n');
+}
+
 /** `23.5%`, or `40%` for a whole number -- as Claude Code reported it, not padded. */
 function planPercent(n: number): string {
   return `${Number.isInteger(n) ? n : n.toFixed(1)}%`;
