@@ -7,9 +7,27 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-17
+
+### Added
+
+- **`ai-usage report --share`.** The report's aggregate shares as an anonymised card, safe to
+  paste in public: built only from aggregates, so session titles, git branches, project paths
+  and session ids cannot appear in it. Shares keep their basis attached (weighted by
+  API-equivalent list price). `--share` on another command, or with `--json`/`--field`, is
+  refused rather than silently ignored, so a full report cannot be pasted believing it was
+  the card.
+- **A one-time star ask** after a report that showed something: real terminal only, on
+  stderr, once per machine, never in a pipe or CI. `AI_USAGE_NO_STAR_PROMPT=1` disables it
+  permanently. Nothing is sent anywhere.
+- **`docs/ADD_A_COLLECTOR.md`** — the checklist for adding a collector for a new coding agent,
+  linked from the README and CONTRIBUTING.
+
 ### Changed
 
-- README opening is three short bullets instead of one paragraph. No code change.
+- **README leads with where usage leaks.** The opening now starts from re-read context and
+  lost prompt caches (cache tokens were 94.7% of all tokens on the development machine),
+  with the star ask and `--share` under the first command instead of at the end.
 
 ## [0.17.2] - 2026-12-07
 
@@ -1180,7 +1198,8 @@ and a debug CLI. Nothing leaves the machine.
 - [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) documenting both on-disk formats as verified
   against real data, including the seven documented assumptions that turned out to be wrong.
 
-[Unreleased]: https://github.com/MohitBansal321/ai-usage-mcp/compare/v0.17.2...HEAD
+[Unreleased]: https://github.com/MohitBansal321/ai-usage-mcp/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/MohitBansal321/ai-usage-mcp/compare/v0.17.2...v0.18.0
 [0.17.2]: https://github.com/MohitBansal321/ai-usage-mcp/compare/v0.17.1...v0.17.2
 [0.17.1]: https://github.com/MohitBansal321/ai-usage-mcp/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/MohitBansal321/ai-usage-mcp/compare/v0.16.2...v0.17.0
