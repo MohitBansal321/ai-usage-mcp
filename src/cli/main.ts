@@ -9,6 +9,7 @@ import { UsageService, type UsageQuery } from '../services/usage-service.js';
 import { ComparePeriodError } from '../services/period.js';
 import type { PageRequest } from '../db/repositories/usage-repository.js';
 import { checkForUpdate } from '../services/update-check.js';
+import { maybeShowStarPrompt } from './star-prompt.js';
 import {
   formatBreakdown,
   formatBudget,
@@ -21,6 +22,7 @@ import {
   formatPlanUsage,
   formatPrune,
   formatSessionDetail,
+  formatShareCard,
   formatSessions,
   formatStatus,
   formatStatusLine,
@@ -389,7 +391,19 @@ export async function run(argv: string[]): Promise<number> {
 
       case 'report': {
         const report = service.usageReport(queryFrom(args));
-        return emit(args, formatUsageReport(report), report) ? THRESHOLD_EXIT : 0;
+        const breached = emit(
+          args,
+          args.share ? formatShareCard(report) : formatUsageReport(report),
+          report,
+        );
+        // After the report, on stderr, once per machine, terminal only: the
+        // moment the report showed something is the honest moment to ask.
+        // Never after --share (the card already carries the link), --json or
+        // --field (a script is reading), or a no-data report (nothing was
+        // shown, so nothing is owed).
+        if (!args.share && !args.json && args.field === undefined && report.verdict !== 'no-data')
+          maybeShowStarPrompt();
+        return breached ? THRESHOLD_EXIT : 0;
       }
 
       case 'daily': {

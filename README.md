@@ -9,17 +9,19 @@
 [![license](https://img.shields.io/npm/l/ai-usage-mcp?color=blue)](LICENSE)
 [![MohitBansal321/ai-usage-mcp MCP server](https://glama.ai/mcp/servers/MohitBansal321/ai-usage-mcp/badges/score.svg)](https://glama.ai/mcp/servers/MohitBansal321/ai-usage-mcp)
 
-**See what Claude Code, Codex CLI and OpenCode actually cost you — and what to change.** It
-reads the history those agents already keep on your machine. No account, no API key, and nothing
-is uploaded.
+**A large share of your coding-agent limit is re-reading old context and rebuilding lost
+prompt caches. This finds it, prices it, and tells you what to change** — from the history
+Claude Code, Codex CLI and OpenCode already keep on your machine. No account, no API key, and
+nothing is uploaded.
 
-- **It keeps your history.** Claude Code deletes transcripts after 30 days. Every turn is
-  copied into a local database, so last quarter is still there.
+- **It shows where usage leaks.** Re-read long contexts and lost prompt caches are found,
+  priced, and named by likely cause. Cache tokens were 94.7% of all tokens on the machine
+  this was built on.
 - **It gets the numbers right.** Summing Claude Code's usage lines inflates every figure two
   to three times. `ai-usage verify` checks the totals against a second, independent read of
   the source.
-- **It shows where usage leaks.** Re-read long contexts and lost prompt caches are found and
-  priced.
+- **It keeps your history.** Claude Code deletes transcripts after 30 days. Every turn is
+  copied into a local database, so last quarter is still there.
 
 ```bash
 npx ai-usage-mcp
@@ -32,6 +34,11 @@ npx ai-usage-mcp
 That is your last 7 days in one command (sample data above): how much went to re-reading long
 contexts and rebuilding a lost prompt cache, your heaviest sessions, and what to change. The
 first run copies your history into a local database, which takes a few seconds.
+
+`ai-usage report --share` prints the same shares as an anonymised card — no session titles,
+branches or project paths — safe to paste in public. And if the report showed you where your
+tokens go, a ⭐ on [GitHub](https://github.com/MohitBansal321/ai-usage-mcp) helps other
+developers find it.
 
 **Then just ask your agent.** Connect it once:
 
@@ -624,7 +631,9 @@ Issues and pull requests are welcome. Two expectations specific to this project:
    [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md) in the same change. Both source formats are
    internal and unversioned, so that file is the only record of what was actually observed.
 
-`npm run check` runs everything CI runs. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup, the
+`npm run check` runs everything CI runs. Adding a collector for another agent (Gemini CLI,
+Cursor, Copilot…) is the most valuable contribution — [docs/ADD_A_COLLECTOR.md](docs/ADD_A_COLLECTOR.md)
+is the checklist. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup, the
 layout and the pull request checklist.
 
 ## Links

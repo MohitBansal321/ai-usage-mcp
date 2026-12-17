@@ -48,6 +48,8 @@ export interface ParsedArgs {
   allStores: boolean;
   full: boolean;
   json: boolean;
+  /** report only: print the anonymised, paste-in-public share card instead. */
+  share: boolean;
   /** statusline only: no ANSI colour. `NO_COLOR` in the environment does the same. */
   noColor: boolean;
   /** statusline and hook: context size, in tokens, from which the size turns yellow. */
@@ -172,6 +174,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
     allStores: false,
     full: false,
     json: false,
+    share: false,
     noColor: false,
     help: false,
     compare: false,
@@ -336,6 +339,9 @@ export function parseArgs(argv: string[]): ParsedArgs {
       case '--json':
         args.json = true;
         break;
+      case '--share':
+        args.share = true;
+        break;
       case '--no-color':
         args.noColor = true;
         break;
@@ -371,6 +377,23 @@ export function parseArgs(argv: string[]): ParsedArgs {
         'summed, so a default would silently ignore every record priced the other way. ' +
         'Example: ai-usage stats --today --field overall.cost.estimated --fail-over 25',
     );
+
+  // A flag that silently does nothing on the wrong command is how a user
+  // pastes a full report -- session titles and all -- believing it was the
+  // anonymised card. Refuse instead, and say which command it belongs to.
+  if (args.share && args.command !== 'report')
+    throw new ArgError(
+      `--share belongs to the report command, not "${args.command}". ` +
+        'Example: ai-usage report --share',
+    );
+  if (args.share && args.json)
+    throw new ArgError(
+      '--share and --json contradict each other: the share card is anonymised text ' +
+        'for pasting in public, --json is the full report including session titles. ' +
+        'Pick one.',
+    );
+  if (args.share && args.field !== undefined)
+    throw new ArgError('--share and --field contradict each other. Pick one.');
 
   // Both given, so a contradiction is the caller's to fix. (One given against a
   // default or the environment is reconciled quietly by `resolveContextLimits`.)

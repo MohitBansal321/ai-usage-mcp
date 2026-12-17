@@ -84,6 +84,13 @@ A few places that need care:
   public price list, and never replace a built-in price.
 - **Relative imports** need the `.js` extension, even from `.ts` files.
 
+## Adding a collector for a new agent
+
+The most valuable contribution here. [docs/ADD_A_COLLECTOR.md](docs/ADD_A_COLLECTOR.md) is the
+checklist: inspect real data first, write the format up in DATA_SOURCES.md, implement
+`UsageCollector`, add the independent reading `ai-usage verify` diffs against, and prove the
+format's trap with a fixture test.
+
 ## Changing how a collector reads data
 
 Claude Code's, OpenCode's and Codex CLI's on-disk formats are internal and unversioned, and they change
