@@ -10,7 +10,8 @@ limits is left, and Claude Code writes it to no file. It does pass it to a confi
 npm install -g ai-usage-mcp
 ```
 
-Then add this to `~/.claude/settings.json` (keep the keys already there):
+`ai-usage setup` adds this for you (with the MCP server and the prompt hook). By hand,
+add this to `~/.claude/settings.json` (keep the keys already there):
 
 ```json
 {
@@ -148,3 +149,25 @@ likely cause (a model or speed switch, idling past the 5-minute cache TTL, or an
 change such as an edited `CLAUDE.md`) and its write premium, priced from the same versioned
 table as every other estimate. Main and subagent turns keep separate caches, so subagents are
 excluded by default and baselined separately when `includeSubagents` is set.
+
+## Budget guard in the status line
+
+Set a budget in the status line's environment and it warns while there is still a
+choice, instead of in a report afterwards:
+
+```json
+{
+  "statusLine": {
+    "type": "command",
+    "command": "AI_USAGE_BUDGET_AMOUNT=500 AI_USAGE_BUDGET_BASIS=estimated ai-usage statusline"
+  }
+}
+```
+
+From 80% of the budget used (or when a pace projection crosses it) the line gains a
+yellow `budget 85% of $500.00` segment, red once over. `AI_USAGE_BUDGET_PERIOD=week`
+and `AI_USAGE_BUDGET_WARN_AT=0.9` adjust it. The basis must be named -- `reported` or
+`estimated`, never blended -- and a malformed setting simply shows no segment. The
+same check is `ai-usage guard --amount 500 --basis estimated` in a terminal, and the
+`budget_guard` MCP tool before expensive work, which asks you directly through MCP
+elicitation where the client supports it.

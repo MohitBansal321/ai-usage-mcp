@@ -3,6 +3,15 @@ export const HELP_TEXT = `ai-usage -- local token usage and cost across coding a
 Usage: ai-usage <command> [options]
 
 Commands:
+  setup                 Wire the MCP server, status line and prompt hook into
+                        Claude Code and Codex in one command. Merges into the
+                        existing config (backed up first), never overwrites a
+                        different entry. --dry-run previews, --undo removes,
+                        --client claude-code|codex names one client.
+  glance                Today's limit pace, cache hit rate, waste and the one
+                        action worth taking now (same as daily_glance)
+  guard                 Budget guard: warn before expensive work. Needs
+                        --amount and --basis; exits 1 when already over.
   report                Verdict, where usage went, what to change (same as usage_report)
                         Defaults to the last 7 days.
   status                Collectors, data stores, database path, record counts, last sync
@@ -88,7 +97,12 @@ Lifecycle options:
                         --before 2026-01-01 removes 2025 and keeps New Year's Day.
   --yes                 prune only: actually delete. Without it, prune is a dry run.
 
-Budget options (budget command):
+Setup options (setup command):
+  --dry-run             Print exactly what would change; write nothing.
+  --undo                Remove only the entries setup adds.
+  --client <name>       claude-code | codex (default: every client detected).
+
+Budget options (budget and guard commands):
   --amount N            The target, in USD. Required.
   --basis <b>           reported | estimated. Required -- the two are never summed, so a
                         budget with no stated basis is a budget against nothing.
@@ -97,6 +111,10 @@ Budget options (budget command):
                         \`budget\` exits 1 when spend already exceeds the target.
 
 Examples:
+  ai-usage setup                    # one command: MCP + status line + hook
+  ai-usage setup --dry-run          # preview first, write nothing
+  ai-usage glance                   # limit pace, cache, waste today, next action
+  ai-usage guard --amount 500 --basis estimated
   ai-usage sync
   ai-usage stats --today
   ai-usage stats --days 7
@@ -127,7 +145,8 @@ Examples:
   ai-usage limits
   ai-usage verify
 
-Status line: add this to ~/.claude/settings.json, after \`npm i -g ai-usage-mcp\`:
+Status line: \`ai-usage setup\` adds it (and the MCP server and hook) for you.
+By hand, add this to ~/.claude/settings.json, after \`npm i -g ai-usage-mcp\`:
   "statusLine": { "type": "command", "command": "ai-usage statusline" }
 Claude Code passes it your plan-limit usage; \`ai-usage limits\` reports what it kept.
 

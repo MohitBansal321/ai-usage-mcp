@@ -18,6 +18,9 @@ import type { CostService } from './cost-service.js';
 import type { Comparison, Delta } from './comparison.js';
 import type { BudgetReport, Projection } from './budget-service.js';
 import type { UsageReport } from './report-service.js';
+import type { SetupReport } from './setup-service.js';
+import type { DailyGlance } from './glance-service.js';
+import type { GuardDecision } from './budget-guard-service.js';
 import type {
   PlanPace,
   PlanUsageReport,
@@ -1185,6 +1188,12 @@ export function formatUsageReport(report: UsageReport): string {
   );
   out.push(`  ${pct(report.wasteShare).padStart(6)}  total -- avoidable in part, not whole`);
 
+  if (report.actions.length > 0) {
+    out.push('');
+    out.push('Do this now:');
+    for (const action of report.actions) out.push(`  - ${action.message}`);
+  }
+
   out.push('');
   out.push('What to change:');
   report.fixes.forEach((fix, i) => out.push(`  ${i + 1}. ${fix}`));
@@ -1431,6 +1440,12 @@ export function formatStatusLine(
     if (s.hitRate !== undefined || s.breakCount > 0) segments.push(text);
   }
 
+  if (report.budgetGuard) {
+    const g = report.budgetGuard;
+    const label = `budget ${(g.fractionUsed * 100).toFixed(0)}% of ${usd(g.amount)}`;
+    segments.push(paint(g.level === 'over' ? ANSI.red : ANSI.yellow, label));
+  }
+
   if (report.context) {
     const { tokens, level } = report.context;
     const size = `ctx ${contextSize(tokens)}`;
@@ -1473,4 +1488,146 @@ export function formatContextHook(reading: ContextReading | undefined): string |
     },
     systemMessage: `ai-usage: context is ${size} tokens (limit ${limit}). Consider /compact before continuing.`,
   });
+}
+
+/**
+ * What `ai-usage setup` did (or, with --dry-run, would do), file by file.
+ * Every entry is named with its outcome -- added, already there, left alone
+ * as a conflict, or unreadable -- because setup edits other programs' config
+ * and the person running it should never have to guess what changed.
+ */
+export function formatSetup(report: SetupReport): string {
+  const verb = report.undo ? 'setup --undo' : 'setup';
+  const out: string[] = [
+    `ai-usage ${verb}${report.dryRun ? ' (dry run -- nothing written)' : ''}`,
+    '',
+  ];
+  if (report.clients.length === 0) {
+    out.push(
+      'No Claude Code or Codex config found on this machine, so nothing was configured.',
+      'If you use one of them, name it explicitly: ai-usage setup --client claude-code',
+      'or ai-usage setup --client codex.',
+    );
+    return out.join('\n');
+  }
+  const clientLabel = { 'claude-code': 'Claude Code', codex: 'Codex' } as const;
+  let currentPath = '';
+  for (const change of report.changes) {
+    if (change.path !== currentPath) {
+      currentPath = change.path;
+      out.push(`${clientLabel[change.client]} -- ${change.path}`);
+    }
+    const mark =
+      change.action === 'added' || change.action === 'removed'
+        ? report.dryRun
+          ? 'would ' + (change.action === 'added' ? 'add' : 'remove')
+          : change.action
+        : change.action;
+    out.push(`  ${change.entry}: ${mark} -- ${change.detail}`);
+  }
+  if (report.notDetected.length > 0) {
+    out.push(
+      '',
+      `Not detected, skipped: ${report.notDetected.map((c) => clientLabel[c]).join(', ')}. ` +
+        'Name one with --client to configure it anyway.',
+    );
+  }
+  if (report.backups.length > 0) {
+    out.push('', 'Backups of the files changed:');
+    for (const backup of report.backups) out.push(`  ${backup}`);
+  }
+  if (!report.undo && !report.dryRun && !report.failed) {
+    out.push(
+      '',
+      'Restart Claude Code / Codex to pick up the MCP server. Then ask your agent:',
+      '  "Where are my tokens going, and what should I change?"',
+      'Daily glance any time: ai-usage glance. Undo everything: ai-usage setup --undo.',
+    );
+  }
+  if (report.failed) {
+    out.push('', 'Some files could not be read or written; see the errors above.');
+  }
+  return out.join('\n');
+}
+
+/**
+ * The daily glance: limit pace, cache hit rate, waste today, one action.
+ * Short on purpose -- it is the surface meant to be seen every day, and a
+ * wall of text is a report, which is the thing people stop opening.
+ */
+export function formatGlance(glance: DailyGlance): string {
+  const out: string[] = [`Daily glance -- ${glance.date}`, ''];
+
+  for (const w of glance.plan.windows) {
+    const name = w.window === 'five_hour' ? '5-hour limit' : 'Weekly limit';
+    if (w.state === 'current' && w.latest) {
+      let line = `${name}: ${planPercent(w.latest.usedPercent)} used, resets ${dayClock(w.latest.resetsAt)}`;
+      if (w.pace?.fullBeforeReset && w.pace.reachesFullAt) {
+        line += ` -- at the current pace it hits 100% at ${dayClock(w.pace.reachesFullAt)}, BEFORE the reset`;
+      } else if (w.pace?.reachesFullAt) {
+        line += ` -- pace reaches 100% at ${dayClock(w.pace.reachesFullAt)}, after the reset`;
+      }
+      out.push(line);
+    } else if (w.state === 'reset') {
+      out.push(`${name}: reset, no reading since -- usage in the new window is unknown, not 0%`);
+    } else {
+      out.push(`${name}: unavailable (no reading recorded yet)`);
+    }
+  }
+
+  const cost = glance.today.cost;
+  const todayParts: string[] = [];
+  if (cost.estimatedRecords > 0) todayParts.push(`${usd(cost.estimated)} API-equivalent`);
+  if (cost.reportedRecords > 0) todayParts.push(`${usd(cost.reported)} reported`);
+  out.push(
+    glance.today.records === 0
+      ? 'Today: no turns recorded yet'
+      : `Today: ${int(glance.today.records)} turns` +
+          (todayParts.length > 0 ? `, ${todayParts.join(', ')}` : ', cost unavailable'),
+  );
+
+  if (glance.cache.hitRate !== undefined) {
+    out.push(
+      `Cache hit rate today: ${(glance.cache.hitRate * 100).toFixed(1)}%` +
+        (glance.cache.readsPerWrite !== undefined
+          ? ` (${glance.cache.readsPerWrite.toFixed(1)} reads per write)`
+          : ''),
+    );
+  } else if (glance.cache.cachedInputShare !== undefined) {
+    out.push(
+      `Cached input today: ${(glance.cache.cachedInputShare * 100).toFixed(1)}% of prompt tokens`,
+    );
+  } else {
+    out.push('Cache hit rate today: unavailable (no cache traffic recorded)');
+  }
+
+  if (glance.waste.verdict === 'no-data') {
+    out.push('Waste today: nothing to weigh yet');
+  } else {
+    out.push(
+      `Waste today: ${pct(glance.waste.wasteShare)} of usage ` +
+        `(${pct(glance.waste.contextCarryShare)} re-reading long context, ` +
+        `${pct(glance.waste.cacheRebuildShare)} rebuilding a lost cache, ` +
+        `${int(glance.waste.cacheRebuilds)} rebuild(s))`,
+    );
+  }
+
+  if (glance.actions.length > 0) {
+    out.push('', 'Do this now:');
+    for (const action of glance.actions) out.push(`  - ${action.message}`);
+  }
+  for (const caveat of glance.caveats) out.push(`Note: ${caveat}`);
+  return out.join('\n');
+}
+
+/** The budget guard decision, with the warning first when there is one. */
+export function formatGuard(decision: GuardDecision): string {
+  const out: string[] = [];
+  if (decision.warning) out.push(decision.warning, '');
+  out.push(`Budget guard: ${decision.level.toUpperCase()} -- ${decision.reason}`);
+  out.push(
+    `Basis: ${decision.basis} (${decision.basis === 'estimated' ? 'API-equivalent list price; on a subscription this is a shadow price, not a bill' : 'only what clients actually charged; Claude Code and Codex report no cost'}). ` +
+      `Warns from ${(decision.warnAt * 100).toFixed(0)}% used or when a pace projection crosses the budget.`,
+  );
+  return out.join('\n');
 }

@@ -5,6 +5,7 @@ import { CLIENT_IDS, type ClientId } from '../../models/usage-record.js';
 import type { PageRequest, SortKey } from '../../db/repositories/usage-repository.js';
 import type { PageInfo } from '../../services/aggregation-service.js';
 import { takeUpdateNotice } from '../notice.js';
+import { claimStarPrompt, STAR_PROMPT_MCP } from '../../services/star-prompt.js';
 
 /** Period + scope parameters shared by the period-based tools. */
 export const periodShape = {
@@ -173,14 +174,32 @@ export function pageStructured(info: PageInfo) {
  * mirrored into `structuredContent.serverNotice` for the same reason -- beside
  * the numbers, never mixed into them.
  */
-export function textResult(text: string, structured?: Record<string, unknown>) {
+export function textResult(
+  text: string,
+  structured?: Record<string, unknown>,
+  options: { shareStar?: boolean } = {},
+) {
   const notice = takeUpdateNotice();
+  // The share/star ask, MCP-surface form. Most people meet this package
+  // through an agent and never see a terminal, so the CLI's stderr line
+  // never reaches them; this is the same once-per-machine ask (same flag
+  // file, same opt-out) as a separate content block after a meaningful
+  // report. Only callers that showed the reader something pass shareStar,
+  // and the data block stays byte-identical either way.
+  const star = options.shareStar && claimStarPrompt() ? STAR_PROMPT_MCP : undefined;
   const content = [{ type: 'text' as const, text }];
   if (notice) content.push({ type: 'text' as const, text: notice });
+  if (star) content.push({ type: 'text' as const, text: star });
   return {
     content,
     ...(structured
-      ? { structuredContent: { ...structured, ...(notice ? { serverNotice: notice } : {}) } }
+      ? {
+          structuredContent: {
+            ...structured,
+            ...(notice ? { serverNotice: notice } : {}),
+            ...(star ? { shareStarNotice: star } : {}),
+          },
+        }
       : {}),
   };
 }

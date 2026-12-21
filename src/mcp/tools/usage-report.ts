@@ -28,7 +28,13 @@ export function registerUsageReport(server: McpServer, ctx: ToolContext): void {
     async (args) => {
       await ctx.ensureFresh();
       const report = ctx.service.usageReport(toQuery(args));
-      return textResult(formatUsageReport(report), { ...report });
+      return textResult(
+        formatUsageReport(report),
+        { ...report },
+        {
+          shareStar: report.verdict !== 'no-data',
+        },
+      );
     },
   );
 }

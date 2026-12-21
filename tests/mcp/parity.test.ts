@@ -140,6 +140,9 @@ describe('CLI and MCP parity', () => {
       // Hermetic: the CLI and the server must render the same bytes, and neither
       // may reach the registry to do it.
       AI_USAGE_NO_UPDATE_CHECK: '1',
+      // Hermetic: the once-per-machine star flag must land in the temp dir,
+      // never in the developer's real config directory.
+      AI_USAGE_HOME: join(dir, 'config'),
     };
 
     // Populate the shared database once, through the CLI.

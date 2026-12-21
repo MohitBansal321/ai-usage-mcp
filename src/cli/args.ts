@@ -56,6 +56,12 @@ export interface ParsedArgs {
   ctxWarn?: number;
   /** statusline and hook: context size, in tokens, from which compacting is advised. */
   ctxLimit?: number;
+  /** setup only: print what would change, write nothing. */
+  dryRun: boolean;
+  /** setup only: remove the entries setup adds. */
+  undo: boolean;
+  /** guard only: warn from this fraction of the budget used (0-1). */
+  warnAt?: number;
   help: boolean;
 }
 
@@ -176,6 +182,8 @@ export function parseArgs(argv: string[]): ParsedArgs {
     json: false,
     share: false,
     noColor: false,
+    dryRun: false,
+    undo: false,
     help: false,
     compare: false,
     yes: false,
@@ -345,6 +353,19 @@ export function parseArgs(argv: string[]): ParsedArgs {
       case '--no-color':
         args.noColor = true;
         break;
+      case '--dry-run':
+        args.dryRun = true;
+        break;
+      case '--undo':
+        args.undo = true;
+        break;
+      case '--warn-at': {
+        const value = toNumber('--warn-at', requireValue('--warn-at', rest.shift()));
+        if (value <= 0 || value > 1)
+          throw new ArgError(`--warn-at expects a fraction between 0 and 1, got ${value}.`);
+        args.warnAt = value;
+        break;
+      }
       case '--ctx-warn':
         args.ctxWarn = toTokenCount('--ctx-warn', requireValue('--ctx-warn', rest.shift()));
         break;
@@ -394,6 +415,16 @@ export function parseArgs(argv: string[]): ParsedArgs {
     );
   if (args.share && args.field !== undefined)
     throw new ArgError('--share and --field contradict each other. Pick one.');
+  if ((args.dryRun || args.undo) && args.command !== 'setup')
+    throw new ArgError(
+      `--dry-run and --undo belong to the setup command, not "${args.command}". ` +
+        'Example: ai-usage setup --dry-run',
+    );
+  if (args.warnAt !== undefined && args.command !== 'guard')
+    throw new ArgError(
+      `--warn-at belongs to the guard command, not "${args.command}". ` +
+        'Example: ai-usage guard --amount 500 --basis estimated --warn-at 0.8',
+    );
 
   // Both given, so a contradiction is the caller's to fix. (One given against a
   // default or the environment is reconciled quietly by `resolveContextLimits`.)

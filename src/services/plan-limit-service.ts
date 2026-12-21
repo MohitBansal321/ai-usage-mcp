@@ -116,6 +116,18 @@ export interface StatusLineReport {
   };
   /** The session's context size, when it is known. Absent otherwise -- never 0. */
   context?: ContextReading;
+  /**
+   * The budget guard, when one is configured by environment
+   * (`AI_USAGE_BUDGET_AMOUNT` + `AI_USAGE_BUDGET_BASIS`) and it is warning or
+   * over. Absent when unconfigured or ok -- a status line shows problems,
+   * not reassurance.
+   */
+  budgetGuard?: {
+    level: 'warn' | 'over';
+    fractionUsed: number;
+    amount: number;
+    basis: 'reported' | 'estimated';
+  };
 }
 
 export class PlanLimitService {

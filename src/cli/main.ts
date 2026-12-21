@@ -10,18 +10,22 @@ import { ComparePeriodError } from '../services/period.js';
 import type { PageRequest } from '../db/repositories/usage-repository.js';
 import { checkForUpdate } from '../services/update-check.js';
 import { maybeShowStarPrompt } from './star-prompt.js';
+import { runSetup, type SetupClient } from '../services/setup-service.js';
 import {
   formatBreakdown,
   formatBudget,
   formatClients,
   formatCounterfactual,
   formatDaily,
+  formatGlance,
+  formatGuard,
   formatImport,
   formatModels,
   formatProjects,
   formatPlanUsage,
   formatPrune,
   formatSessionDetail,
+  formatSetup,
   formatShareCard,
   formatSessions,
   formatStatus,
@@ -106,6 +110,8 @@ const READS_STORED_USAGE = new Set([
   'report',
   'daily',
   'counterfactual',
+  'glance',
+  'guard',
 ]);
 
 /** Same knob and default as the MCP server's freshness gate. */
@@ -131,6 +137,27 @@ export async function run(argv: string[]): Promise<number> {
   if (args.help || args.command === 'help') {
     process.stdout.write(HELP_TEXT);
     return 0;
+  }
+
+  if (args.command === 'setup') {
+    const clients = args.clients?.filter(
+      (c): c is SetupClient => c === 'claude-code' || c === 'codex',
+    );
+    if (args.clients && clients && clients.length !== args.clients.length) {
+      process.stderr.write(
+        'setup configures claude-code and codex; --client opencode has no config ' +
+          'setup writes (see docs/INSTALL.md for OpenCode).\n',
+      );
+      return 2;
+    }
+    const report = runSetup({
+      ...(clients && clients.length > 0 ? { clients } : {}),
+      dryRun: args.dryRun,
+      undo: args.undo,
+    });
+    const breached = emit(args, formatSetup(report), report);
+    if (breached) return THRESHOLD_EXIT;
+    return report.failed ? 1 : 0;
   }
 
   const service = UsageService.open();
@@ -416,6 +443,34 @@ export async function run(argv: string[]): Promise<number> {
         return emit(args, formatCounterfactual(report, service.costService), report)
           ? THRESHOLD_EXIT
           : 0;
+      }
+
+      case 'glance': {
+        const glance = service.dailyGlance();
+        return emit(args, formatGlance(glance), glance) ? THRESHOLD_EXIT : 0;
+      }
+
+      case 'guard': {
+        if (args.amount === undefined || args.basis === undefined) {
+          process.stderr.write(
+            'Usage: ai-usage guard --amount <n> --basis reported|estimated ' +
+              '[--period month|week] [--warn-at 0.8]\n' +
+              'Exits 1 when the budget is already over, 0 otherwise (warn included): ' +
+              'a script can gate expensive work on it. --basis has no default -- ' +
+              'reported and estimated cost are never summed.\n',
+          );
+          return 2;
+        }
+        const decision = service.budgetGuard({
+          amount: args.amount,
+          basis: args.basis,
+          period: args.budgetPeriod ?? 'month',
+          ...(args.warnAt !== undefined ? { warnAt: args.warnAt } : {}),
+          query: queryFrom(args),
+        });
+        const breached = emit(args, formatGuard(decision), decision);
+        if (breached) return THRESHOLD_EXIT;
+        return decision.level === 'over' ? THRESHOLD_EXIT : 0;
       }
 
       case 'verify': {
