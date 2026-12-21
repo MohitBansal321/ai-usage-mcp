@@ -10,7 +10,7 @@ re-derive these formats by guessing.
 ## What this project is
 
 A local-first MCP server that reports **real** token usage and cost across coding agents
-(Phase 1: Claude Code + OpenCode; Codex CLI added since). Local SQLite, twelve MCP tools, a
+(Phase 1: Claude Code + OpenCode; Codex CLI added since). Local SQLite, fourteen MCP tools, a
 debug CLI. Nothing leaves the machine.
 
 ## Non-negotiable rules

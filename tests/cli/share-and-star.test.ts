@@ -40,12 +40,15 @@ function report(): UsageReport {
         share: 0.477,
         peakContextTokens: 735_200,
         carryCost: 10,
+        carryTurns: 4,
+        lastContextTokens: 300_000,
         rebuilds: 3,
       },
     ],
     topBranches: [
       { gitBranch: 'feat/secret-branch', sessions: 1, turns: 7, estimatedCost: 20, share: 0.477 },
     ],
+    actions: [],
     fixes: ['Compact earlier. Largest: "Refactor the tariff service".'],
     caveats: [],
   };

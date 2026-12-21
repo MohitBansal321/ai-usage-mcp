@@ -12,6 +12,8 @@ import { registerCounterfactualCost } from './tools/counterfactual-cost.js';
 import { registerDailyUsage } from './tools/daily-usage.js';
 import { registerModelUsage } from './tools/model-usage.js';
 import { registerPlanUsage } from './tools/plan-usage.js';
+import { registerDailyGlance } from './tools/daily-glance.js';
+import { registerBudgetGuard } from './tools/budget-guard.js';
 import { registerProjectUsage } from './tools/project-usage.js';
 import { registerRecentSessions } from './tools/recent-sessions.js';
 import { registerSessionUsage } from './tools/session-usage.js';
@@ -92,6 +94,11 @@ async function main(): Promise<void> {
       process.stderr.write(TERMINAL_OUTRO);
       return;
     }
+    case 'cli': {
+      const { runAndSetExitCode } = await import('../cli/main.js');
+      await runAndSetExitCode(process.argv.slice(2));
+      return;
+    }
     case 'server':
       break;
   }
@@ -128,6 +135,8 @@ async function main(): Promise<void> {
   registerCacheHealth(server, ctx);
   registerUsageReport(server, ctx);
   registerPlanUsage(server, ctx);
+  registerDailyGlance(server, ctx);
+  registerBudgetGuard(server, ctx);
 
   registerResources(server, ctx);
   registerPrompts(server);

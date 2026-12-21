@@ -7,6 +7,33 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **`ai-usage setup` (also `npx ai-usage-mcp setup`).** One command wires the MCP server
+  into Claude Code (`~/.claude.json`) and Codex (`~/.codex/config.toml`), and makes
+  ai-usage the Claude Code status line and `UserPromptSubmit` prompt hook. It merges
+  into existing config and backs every changed file up first; an entry that already
+  points somewhere else is left alone and reported as a conflict; malformed JSON stops
+  that file untouched. `--dry-run` previews, `--undo` removes only what setup added,
+  `--client` names one client. Only detected clients are configured by default.
+- **`ai-usage glance` / `daily_glance`.** The daily screen: Pro/Max limit pace, today's
+  cache hit rate, today's waste share, and the action worth taking now. Unavailable
+  figures stay unavailable, never 0%.
+- **Priced actions in the report.** `usage_report` (and `ai-usage report`) now names
+  the session to compact now, with the per-turn saving derived from that session's
+  measured carry cost, and the session not to resume cold past the 5-minute cache TTL,
+  with the cache-write premium it would pay. Structured as `actions` beside `fixes`.
+- **`ai-usage guard` / `budget_guard` (issue #12).** Check a budget before expensive
+  work: ok / warn / over, warning from 80% used or when a pace projection crosses the
+  budget (labelled a projection). Over MCP, a warning asks the person directly via
+  elicitation where the client supports it; otherwise the warning is returned as text
+  to relay. The CLI exits 1 when already over. The status line shows the same warning
+  when `AI_USAGE_BUDGET_AMOUNT` and `AI_USAGE_BUDGET_BASIS` are set.
+- **Share/star on the MCP surface.** After a meaningful `usage_report`, a one-time
+  note (separate content block; the data block is unchanged) points at the repo and
+  `ai-usage report --share`. Same once-per-machine flag and
+  `AI_USAGE_NO_STAR_PROMPT=1` opt-out as the CLI ask, shared across both surfaces.
+
 ## [0.18.0] - 2026-12-17
 
 ### Added

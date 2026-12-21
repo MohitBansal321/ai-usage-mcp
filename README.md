@@ -40,12 +40,19 @@ branches or project paths — safe to paste in public. And if the report showed 
 tokens go, a ⭐ on [GitHub](https://github.com/MohitBansal321/ai-usage-mcp) helps other
 developers find it.
 
-**Then just ask your agent.** Connect it once:
+**Then just ask your agent.** Connect it once — one command wires the MCP server into
+Claude Code and Codex, and makes ai-usage your Claude Code status line and prompt hook:
 
 ```bash
-claude mcp add ai-usage -s user -- npx -y ai-usage-mcp     # Claude Code
-codex mcp add ai-usage -- npx -y ai-usage-mcp              # Codex CLI
+npx ai-usage-mcp setup
 ```
+
+It merges into your existing config (backed up first), never overwrites an entry that
+points somewhere else, and `--dry-run` previews every change; `ai-usage setup --undo`
+removes exactly what it added. Prefer to do it by hand? The equivalents are
+`claude mcp add ai-usage -s user -- npx -y ai-usage-mcp` and
+`codex mcp add ai-usage -- npx -y ai-usage-mcp`, plus the
+[status line](docs/STATUS_LINE.md) entries.
 
 OpenCode, Cursor, VS Code, Windsurf and Claude Desktop are under [Install](#install).
 
@@ -62,6 +69,13 @@ OpenCode, Cursor, VS Code, Windsurf and Claude Desktop are under [Install](#inst
   is — 94.7% of all tokens on the development machine. `cache_health` finds the turns where a
   session lost its cached prefix and re-wrote the whole context, names the likely cause (a model
   switch, idling past the 5-minute TTL, an edited `CLAUDE.md`) and prices the premium.
+- **It tells you what to do now, with the saving priced.** The report names the session
+  to compact ("compact now — about $X API-equivalent per further turn at this session's
+  measured rate") and the one not to resume cold past the prompt-cache TTL.
+  `ai-usage glance` is the daily screen: limit pace, today's cache hit rate, today's
+  waste, and that one action. And `budget_guard` lets your agent check a budget
+  _before_ expensive work — asking you directly through MCP elicitation where the
+  client supports it, instead of reporting the overspend afterwards.
 - **It shows your Pro/Max limits while you work.** Claude Code writes the 5-hour and weekly
   limits to no file, but it passes them to a status line. Make
   [`ai-usage statusline`](docs/STATUS_LINE.md#plan-limits-and-the-status-line) yours and every
@@ -96,7 +110,7 @@ OpenCode, Cursor, VS Code, Windsurf and Claude Desktop are under [Install](#inst
   estimated — see [How cost is reported](#how-cost-is-reported).
 
 Also: `counterfactual_cost` (these exact tokens at another model's rates), budgets with run rate
-and forecast, project × day breakdowns, and CSV/JSON export — twelve MCP tools in all, plus
+and forecast, project × day breakdowns, and CSV/JSON export — fourteen MCP tools in all, plus
 resources, prompts and a CLI that prints the same text the tools return.
 
 ### ai-usage or ccusage?

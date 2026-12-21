@@ -62,9 +62,11 @@ child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/ini
 // src/mcp/server.ts and the assertions in tests/mcp/server.test.ts. If you are
 // adding a tool and CI failed here, that is this list doing its job.
 const EXPECTED = [
+  'budget_guard',
   'cache_health',
   'client_usage',
   'counterfactual_cost',
+  'daily_glance',
   'daily_usage',
   'model_usage',
   'plan_usage',
@@ -83,6 +85,8 @@ const EXPECTED = [
 const SMOKE_ARGS = {
   // `axes` is required: a breakdown with no dimensions is not a question.
   usage_breakdown: { axes: ['day'] },
+  // A budget needs an amount and a named basis; there is no default basis.
+  budget_guard: { amount: 500, basis: 'estimated' },
 };
 
 // Tools that cannot be smoke-called at all. `session_usage` needs a real session

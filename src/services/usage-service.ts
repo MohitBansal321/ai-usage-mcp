@@ -53,6 +53,9 @@ import { SyncService, type SyncOptions, type SyncReport } from './sync-service.j
 import { VerifyService, type VerifyReport } from './verify-service.js';
 import { writePremiumPricer, type CacheBreakOptions } from './cache-breaks.js';
 import { ReportService, type UsageReport } from './report-service.js';
+import { composeGlance, type DailyGlance } from './glance-service.js';
+import { overallCacheMetrics } from './cache-metrics.js';
+import { guardConfigFromEnv, guardDecision, type GuardDecision } from './budget-guard-service.js';
 import {
   PlanLimitService,
   type PlanUsageReport,
@@ -405,6 +408,54 @@ export class UsageService {
     return this.reportService.report(filter, label);
   }
 
+  /**
+   * The daily glance: limit pace, today's cache hit rate, today's waste and
+   * the action worth taking now, composed from the same reports the other
+   * surfaces print so the numbers cannot disagree.
+   */
+  dailyGlance(now = new Date()): DailyGlance {
+    const { filter } = this.filterFor({ today: true });
+    const today = this.usageRepo.totals(filter);
+    const byClient = this.usageRepo.byClient(filter).rows;
+    const report = this.usageReport({ today: true });
+    const plan = this.planUsage({ now });
+    const date = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, '0'),
+      String(now.getDate()).padStart(2, '0'),
+    ].join('-');
+    return composeGlance({
+      date,
+      today,
+      cache: overallCacheMetrics(today, byClient),
+      report,
+      plan,
+    });
+  }
+
+  /**
+   * The budget guard decision for one budget: ok, warn or over, with the
+   * warning a person should see before starting expensive work.
+   */
+  budgetGuard(options: {
+    amount: number;
+    basis: BudgetBasis;
+    period?: BudgetPeriod;
+    warnAt?: number;
+    query?: UsageQuery;
+    now?: Date;
+  }): GuardDecision {
+    const period = options.period ?? 'month';
+    const budget = this.budget({
+      amount: options.amount,
+      basis: options.basis,
+      period,
+      ...(options.query ? { query: options.query } : {}),
+      ...(options.now ? { now: options.now } : {}),
+    });
+    return guardDecision(budget, period, { warnAt: options.warnAt });
+  }
+
   cacheHealth(
     sessionId: string,
     includeSubagents = false,
@@ -538,6 +589,18 @@ export class UsageService {
     }
     const reading = context && this.contextSize(context.transcriptPath, context.limits);
     if (reading) report.context = reading;
+    const guard = guardConfigFromEnv();
+    if (guard) {
+      const decision = this.budgetGuard({ ...guard, now });
+      if (decision.level !== 'ok') {
+        report.budgetGuard = {
+          level: decision.level,
+          fractionUsed: decision.fractionUsed,
+          amount: decision.amount,
+          basis: decision.basis,
+        };
+      }
+    }
     return report;
   }
 

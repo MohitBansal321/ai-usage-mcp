@@ -105,6 +105,9 @@ describe('MCP server over stdio', () => {
         // Hermetic: no registry lookup, so no update notice can appear in a
         // result this suite compares byte for byte.
         AI_USAGE_NO_UPDATE_CHECK: '1',
+        // Hermetic: the once-per-machine star flag must land in the temp dir,
+        // never in the developer's real config directory.
+        AI_USAGE_HOME: join(dir, 'config'),
       },
     });
     client = new Client({ name: 'test-client', version: '1.0.0' });
@@ -119,9 +122,11 @@ describe('MCP server over stdio', () => {
   it('starts and exposes exactly the expected tools', async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
+      'budget_guard',
       'cache_health',
       'client_usage',
       'counterfactual_cost',
+      'daily_glance',
       'daily_usage',
       'model_usage',
       'plan_usage',
@@ -141,7 +146,7 @@ describe('MCP server over stdio', () => {
     // added later cannot ship without annotations: without them a client
     // prompts for confirmation on every call, which for a reporting server
     // that only reads local files is pure friction.
-    expect(tools).toHaveLength(12);
+    expect(tools).toHaveLength(14);
 
     for (const tool of tools) {
       expect(tool.annotations?.readOnlyHint, `${tool.name} readOnlyHint`).toBe(true);

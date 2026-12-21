@@ -29,7 +29,37 @@ export interface ReportSession {
   peakContextTokens: number;
   /** Weight spent re-reading context above {@link CARRY_THRESHOLD_TOKENS}. */
   carryCost: number;
+  /** Turns that carried more than the threshold; the denominator of the per-turn saving. */
+  carryTurns: number;
+  /** Context the session's last turn carried -- what resuming it re-reads first. */
+  lastContextTokens: number;
   rebuilds: number;
+}
+
+/**
+ * One thing to do now, with the measured figure behind it. The `fixes` lines
+ * explain a period; an action names a session and a number, so "compact now"
+ * can say what compacting saves instead of only advising it in general.
+ */
+export interface ReportAction {
+  kind: 'compact-now' | 'cold-session';
+  sessionId: string;
+  client: ClientId;
+  title?: string;
+  /** Context tokens involved: carried above the threshold, or re-written cold. */
+  contextTokens: number;
+  /**
+   * API-equivalent estimate of what the action saves: per further turn for
+   * `compact-now` (the session's measured carry cost over its carry turns),
+   * once for `cold-session` (the cache-write premium on re-writing the
+   * context instead of reading it back). Absent when the model has no price
+   * -- unavailable, never zero.
+   */
+  estimatedSaving?: number;
+  /** How the saving was derived, so it can be checked rather than trusted. */
+  basis: string;
+  /** The instruction itself, ready to show a person or relay through an agent. */
+  message: string;
 }
 
 export interface ReportBranch {
@@ -71,6 +101,8 @@ export interface UsageReport {
   /** Context carry plus cache rebuilds, as a share of the weight. Avoidable in part, not whole. */
   wasteShare: number;
   verdict: Verdict;
+  /** Session-level actions worth taking now, most valuable first. May be empty. */
+  actions: ReportAction[];
   topSessions: ReportSession[];
   topBranches: ReportBranch[];
   fixes: string[];
@@ -84,6 +116,8 @@ interface SessionAcc {
   estimatedCost: number;
   peak: number;
   carry: number;
+  carryTurns: number;
+  lastContext: number;
   gitBranch?: string;
   projectPath?: string;
 }
@@ -128,6 +162,8 @@ export class ReportService {
           estimatedCost: 0,
           peak: 0,
           carry: 0,
+          carryTurns: 0,
+          lastContext: 0,
         };
         sessions.push(current);
       }
@@ -139,6 +175,7 @@ export class ReportService {
 
       const context = turn.inputTokens + turn.cacheReadTokens + turn.cacheWriteTokens;
       current.peak = Math.max(current.peak, context);
+      current.lastContext = context;
       largest = Math.max(largest, context);
 
       if (turn.estimatedCost === undefined) continue;
@@ -160,6 +197,7 @@ export class ReportService {
         if (cost !== undefined) {
           carryCost += cost;
           current.carry += cost;
+          current.carryTurns += 1;
         }
       }
     }
@@ -213,6 +251,8 @@ export class ReportService {
           share: share(s.estimatedCost),
           peakContextTokens: s.peak,
           carryCost: s.carry,
+          carryTurns: s.carryTurns,
+          lastContextTokens: s.lastContext,
           rebuilds: rebuildsBySession.get(s) ?? 0,
         };
       });
@@ -265,16 +305,110 @@ export class ReportService {
       },
       wasteShare,
       verdict,
+      actions: [],
       topSessions,
       topBranches,
       fixes: [],
       caveats: [],
     };
+    report.actions = this.actionsFor(sessions, (s) =>
+      this.repo.sessionTitle(s.client, s.sessionId),
+    );
     report.fixes = fixesFor(report, sessionsOverLarge, (s) =>
       this.repo.sessionTitle(s.client, s.sessionId),
     );
     report.caveats = caveatsFor(report);
     return report;
+  }
+
+  /**
+   * The two actions a report can honestly price from its own measurements.
+   *
+   * `compact-now`: a session still carrying a large context re-reads the part
+   * above the threshold on every further turn. The saving per turn is the
+   * session's measured carry cost divided by its carry turns -- an average of
+   * what those turns actually cost, not a projection from a rate card. Only
+   * sessions active in the last day qualify: advising /compact on a session
+   * from last week is advice about a window nobody has open.
+   *
+   * `cold-session`: a large session whose last turn is older than the
+   * 5-minute cache TTL will re-write its whole context at cache-write prices
+   * if resumed. The saving from starting fresh (or compacting first) is that
+   * write premium, priced the same way `cache_health` prices a break that
+   * already happened. Sessions idle for over a day are history, not a
+   * decision anyone is about to make, so they are left out.
+   */
+  private actionsFor(
+    sessions: SessionAcc[],
+    titleOf: (s: SessionAcc) => string | undefined,
+    now = new Date(),
+  ): ReportAction[] {
+    const actions: ReportAction[] = [];
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const CACHE_TTL_MS = 5 * 60 * 1000;
+    for (const s of sessions) {
+      const last = s.turns[s.turns.length - 1];
+      if (!last) continue;
+      const idleMs = now.getTime() - new Date(last.timestamp).getTime();
+      if (idleMs < 0 || idleMs > DAY_MS) continue;
+      const title = titleOf(s);
+      const name = title ?? s.sessionId.slice(0, 8);
+      const carried = s.lastContext - CARRY_THRESHOLD_TOKENS;
+      if (carried <= 0) continue;
+
+      if (idleMs <= CACHE_TTL_MS) {
+        const perTurn = s.carryTurns > 0 ? s.carry / s.carryTurns : undefined;
+        actions.push({
+          kind: 'compact-now',
+          sessionId: s.sessionId,
+          client: s.client,
+          ...(title ? { title } : {}),
+          contextTokens: carried,
+          ...(perTurn !== undefined ? { estimatedSaving: perTurn } : {}),
+          basis:
+            `measured carry cost of this session over its ${s.carryTurns} turn(s) above ` +
+            `${CARRY_THRESHOLD_TOKENS / 1000}k context, averaged per turn; API-equivalent ` +
+            'list price, not money spent on a subscription',
+          message:
+            `Compact now: "${name}" is carrying ${Math.round(s.lastContext / 1000)}k tokens of ` +
+            `context, so every further message re-reads ~${Math.round(carried / 1000)}k tokens ` +
+            `above the ${CARRY_THRESHOLD_TOKENS / 1000}k a compacted session needs` +
+            (perTurn !== undefined
+              ? ` -- about $${perTurn.toFixed(2)} API-equivalent per turn at this session's measured rate`
+              : '') +
+            '. Run /compact (or /clear for an unrelated task) before the next message.',
+        });
+      } else {
+        const premium = writePremiumPricer(this.costService)({
+          ...last,
+          cacheWriteTokens: s.lastContext,
+          cacheWrite5mTokens: s.lastContext,
+          cacheWrite1hTokens: 0,
+        });
+        actions.push({
+          kind: 'cold-session',
+          sessionId: s.sessionId,
+          client: s.client,
+          ...(title ? { title } : {}),
+          contextTokens: s.lastContext,
+          ...(premium !== undefined ? { estimatedSaving: premium } : {}),
+          basis:
+            'cache-write premium on re-writing the whole context instead of reading it ' +
+            'back, priced from the same table as cache_health; API-equivalent list price',
+          message:
+            `Don't resume "${name}" cold: its last turn was ${Math.round(idleMs / 60000)} ` +
+            `minutes ago, past the 5-minute prompt-cache TTL, so resuming re-writes all ` +
+            `${Math.round(s.lastContext / 1000)}k tokens of context at cache-write prices` +
+            (premium !== undefined
+              ? ` (about $${premium.toFixed(2)} API-equivalent more than reading it back)`
+              : '') +
+            '. Start a fresh session, or /compact first.',
+        });
+      }
+    }
+    return actions
+      .sort((a, b) => (b.estimatedSaving ?? 0) - (a.estimatedSaving ?? 0))
+      .slice(0, TOP);
   }
 }
 

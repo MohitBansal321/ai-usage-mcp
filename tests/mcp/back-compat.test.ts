@@ -91,6 +91,9 @@ describe('pre-0.8.0 MCP argument spellings', () => {
         AI_USAGE_CODEX_HOME: join(dir, 'absent-codex-home'),
         AI_USAGE_FRESHNESS_MS: '0',
         AI_USAGE_NO_UPDATE_CHECK: '1',
+        // Hermetic: the once-per-machine star flag must land in the temp dir,
+        // never in the developer's real config directory.
+        AI_USAGE_HOME: join(dir, 'config'),
       },
     });
     client = new Client({ name: 'back-compat', version: '1.0.0' });
