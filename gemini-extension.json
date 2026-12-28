@@ -1,0 +1,6 @@
+{
+  "description": "Token usage, cost, prompt-cache waste and plan-limit pace for Claude Code, Codex CLI and OpenCode, from local history. Nothing leaves your machine.",
+  "mcpServers": { "ai-usage": { "args": ["-y", "ai-usage-mcp"], "command": "npx" } },
+  "name": "ai-usage",
+  "version": "0.19.0"
+}
