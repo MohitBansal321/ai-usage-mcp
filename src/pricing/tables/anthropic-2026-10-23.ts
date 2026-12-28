@@ -14,6 +14,10 @@ import type { PricingTable } from '../types.js';
  * are priced separately rather than averaged. The newest models discount cache
  * reads further and carry their own `cache` below.
  *
+ * Models released after the capture date are added to this same table rather than
+ * starting a new one, so `version` records the capture the bulk of the rates come
+ * from, not the last edit. Each such entry carries its own capture date below.
+ *
  * Partner platforms (Bedrock, Vertex) have separate pricing and are not modelled.
  */
 export const anthropicPricing: PricingTable = {
@@ -69,6 +73,32 @@ export const anthropicPricing: PricingTable = {
       input: 0.1,
       output: 0.5,
       longContext: { aboveTokens: 100_000, input: 0.5, output: 2.5 },
+    },
+    // Opus 5.6 / Sonnet 5.6 / Fable 5.2 / Mythos 5.2 ship after this table's capture
+    // date; all four rates read from the pricing page above on 2026-12-26. Cache reads at 0.05x (Opus, Sonnet) and 0.025x (Fable, Mythos) are stated
+    // per model on the pricing page; inheriting the 0.1x default would overstate reads
+    // fourfold and twofold, and on a Claude Code session reads are most of the tokens.
+    // Fast mode is a research preview on Opus 5.6 and billed at a premium.
+    'claude-opus-5-6': {
+      input: 4,
+      output: 20,
+      fast: { input: 8, output: 40 },
+      cache: { read: 0.05, write5m: 1.25, write1h: 2.0 },
+    },
+    'claude-sonnet-5-6': {
+      input: 2,
+      output: 10,
+      cache: { read: 0.05, write5m: 1.25, write1h: 2.0 },
+    },
+    'claude-fable-5-2': {
+      input: 8,
+      output: 40,
+      cache: { read: 0.025, write5m: 1.25, write1h: 2.0 },
+    },
+    'claude-mythos-5-2': {
+      input: 8,
+      output: 40,
+      cache: { read: 0.025, write5m: 1.25, write1h: 2.0 },
     },
     'claude-haiku-4-5': { input: 1, output: 5 },
   },
