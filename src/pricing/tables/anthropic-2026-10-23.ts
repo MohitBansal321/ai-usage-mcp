@@ -77,8 +77,8 @@ export const anthropicPricing: PricingTable = {
     // Opus 5.6 / Sonnet 5.6 / Fable 5.2 / Mythos 5.2 ship after this table's capture
     // date; all four rates read from the pricing page above on 2026-12-26. Cache reads at 0.05x (Opus, Sonnet) and 0.025x (Fable, Mythos) are stated
     // per model on the pricing page; inheriting the 0.1x default would overstate reads
-    // fourfold and twofold, and on a Claude Code session reads are most of the tokens.
-    // Fast mode is a research preview on Opus 5.6 and billed at a premium.
+    // twofold and fourfold, and on a Claude Code session reads are most of the tokens.
+    // Fast mode is a research preview (Opus 5.6, Fable 5.2, Mythos 5.2) billed at a premium.
     'claude-opus-5-6': {
       input: 4,
       output: 20,
@@ -93,11 +93,13 @@ export const anthropicPricing: PricingTable = {
     'claude-fable-5-2': {
       input: 8,
       output: 40,
+      fast: { input: 16, output: 80 },
       cache: { read: 0.025, write5m: 1.25, write1h: 2.0 },
     },
     'claude-mythos-5-2': {
       input: 8,
       output: 40,
+      fast: { input: 16, output: 80 },
       cache: { read: 0.025, write5m: 1.25, write1h: 2.0 },
     },
     'claude-haiku-4-5': { input: 1, output: 5 },
