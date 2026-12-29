@@ -57,6 +57,12 @@ describe('Claude Code plugin manifest', () => {
    * release's news. The reader drops such a highlight anyway, so this only turns
    * a silent omission into a failing check on the machine that made it.
    */
+  it('keeps server.json title and description within the MCP registry 100-char limit', () => {
+    const server = readJson<{ title?: string; description?: string }>('server.json');
+    expect((server.title ?? '').length).toBeLessThanOrEqual(100);
+    expect((server.description ?? '').length).toBeLessThanOrEqual(100);
+  });
+
   it('carries a release highlight only for the version being released', () => {
     const { releaseHighlight } = readJson<{ releaseHighlight?: { version: string; text: string } }>(
       'package.json',

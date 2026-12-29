@@ -1,6 +1,6 @@
 {
   "name": "ai-usage-mcp",
-  "version": "0.20.0",
+  "version": "0.20.1",
   "mcpName": "io.github.MohitBansal321/ai-usage-mcp",
   "description": "See what Claude Code, Codex CLI and OpenCode actually cost you: tokens, cost, prompt-cache breaks and Pro/Max plan limits, from data already on your machine. Local MCP server and CLI; nothing leaves your machine.",
   "keywords": [
@@ -95,7 +95,7 @@
     "better-sqlite3": "^13.0.3"
   },
   "releaseHighlight": {
-    "version": "0.20.0",
-    "text": "agent self-install (llms.txt, skill, Cursor/VS Code links) + Opus/Sonnet 5.6 pricing"
+    "version": "0.20.1",
+    "text": "MCP registry listing fixed (description length) so directories show 0.20 features"
   }
 }
