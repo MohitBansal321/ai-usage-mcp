@@ -15,6 +15,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`npx skills add MohitBansal321/ai-usage-mcp`), and a Gemini CLI extension
   manifest (`gemini-extension.json`). All routes install the same
   `npx -y ai-usage-mcp` server.
+- **Pricing for Claude Opus 5.6, Sonnet 5.6, Fable 5.2 and Mythos 5.2** (#151, thanks
+  @al-global-tech), with per-model cache-read rates and fast-mode rates.
 
 ## [0.19.0] - 2026-12-21
 
