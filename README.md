@@ -14,6 +14,26 @@ prompt caches. This finds it, prices it, and tells you what to change** — from
 Claude Code, Codex CLI and OpenCode already keep on your machine. No account, no API key, and
 nothing is uploaded.
 
+## For AI agents
+
+Reading this as an agent, or want yours to set it up? Paste this to your agent:
+
+```text
+Install ai-usage-mcp for me so you can tell me where my coding-agent tokens,
+limit and money go. Follow https://raw.githubusercontent.com/MohitBansal321/ai-usage-mcp/main/llms.txt
+Show me the exact command for my client first, get my approval, run it, restart
+the client if needed, then verify with ai-usage glance and report the result.
+```
+
+One-click: [**Add to Cursor**](https://cursor.com/install-mcp?name=ai-usage&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImFpLXVzYWdlLW1jcCJdfQ%3D%3D)
+· [**Add to VS Code**](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522ai-usage%2522%252C%2522type%2522%253A%2522stdio%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522ai-usage-mcp%2522%255D%257D)
+· Agent skill: `npx skills add MohitBansal321/ai-usage-mcp`
+· Gemini CLI: `gemini extensions install https://github.com/MohitBansal321/ai-usage-mcp`
+
+Machine-readable install sheet for agents: [llms.txt](llms.txt). Every route
+installs the same server (`npx -y ai-usage-mcp`, Node.js 22.13+); details and
+config paths per client are under [Install](#install).
+
 - **It shows where usage leaks.** Re-read long contexts and lost prompt caches are found,
   priced, and named by likely cause. Cache tokens were 94.7% of all tokens on the machine
   this was built on.

@@ -9,6 +9,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Agent self-install surfaces.** README "For AI agents" block with a
+  copy-paste prompt, one-click Cursor and VS Code install links, `llms.txt`
+  machine-readable install sheet, `skills/ai-usage/SKILL.md`
+  (`npx skills add MohitBansal321/ai-usage-mcp`), and a Gemini CLI extension
+  manifest (`gemini-extension.json`). All routes install the same
+  `npx -y ai-usage-mcp` server.
 - **Pricing for Claude Opus 5.6, Sonnet 5.6, Fable 5.2 and Mythos 5.2** (#151, thanks
   @al-global-tech), with per-model cache-read rates and fast-mode rates.
 
