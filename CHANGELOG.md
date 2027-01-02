@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.21.0] - 2027-01-02
+
 ### Added
 
 - **Session-end receipt and morning brief.** `ai-usage setup` now also wires a
@@ -1263,7 +1265,8 @@ and a debug CLI. Nothing leaves the machine.
 - [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) documenting both on-disk formats as verified
   against real data, including the seven documented assumptions that turned out to be wrong.
 
-[Unreleased]: https://github.com/MohitBansal321/ai-usage-mcp/compare/v0.20.1...HEAD
+[Unreleased]: https://github.com/MohitBansal321/ai-usage-mcp/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/MohitBansal321/ai-usage-mcp/compare/v0.20.1...v0.21.0
 [0.20.1]: https://github.com/MohitBansal321/ai-usage-mcp/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/MohitBansal321/ai-usage-mcp/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/MohitBansal321/ai-usage-mcp/compare/v0.18.0...v0.19.0
