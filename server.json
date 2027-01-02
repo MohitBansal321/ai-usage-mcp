@@ -3,7 +3,7 @@
   "name": "io.github.MohitBansal321/ai-usage-mcp",
   "title": "AI Usage: cache waste and limit pace",
   "description": "Prices cache breaks and context re-read waste in Claude Code/Codex; tracks limit pace. Local only.",
-  "version": "0.20.1",
+  "version": "0.21.0",
   "websiteUrl": "https://github.com/MohitBansal321/ai-usage-mcp#readme",
   "repository": {
     "url": "https://github.com/MohitBansal321/ai-usage-mcp",
@@ -15,7 +15,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "ai-usage-mcp",
-      "version": "0.20.1",
+      "version": "0.21.0",
       "transport": {
         "type": "stdio"
       }
