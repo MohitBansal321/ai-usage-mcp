@@ -10,6 +10,12 @@ Commands:
                         --client claude-code|codex names one client.
   glance                Today's limit pace, cache hit rate, waste and the one
                         action worth taking now (same as daily_glance)
+  receipt               One line: today's tokens and waste vs yesterday, limit
+                        pace, one action. Setup wires it to Claude Code's
+                        SessionEnd hook (--hook form); AI_USAGE_NO_RECEIPT=1 off.
+  brief                 One line: yesterday's waste, its biggest cache break,
+                        today's one action. The prompt hook shows it on the
+                        first prompt of the day; AI_USAGE_NO_MORNING_BRIEF=1 off.
   guard                 Budget guard: warn before expensive work. Needs
                         --amount and --basis; exits 1 when already over.
   report                Verdict, where usage went, what to change (same as usage_report)
@@ -32,8 +38,9 @@ Commands:
                         status-line JSON on stdin. Ends with the session's context
                         size (ctx 77k), yellow from --ctx-warn, red from --ctx-limit.
   hook                  Claude Code UserPromptSubmit hook: warns Claude and you when the
-                        session's context is at or above --ctx-limit, silent otherwise.
-                        Reads the hook JSON on stdin, opens no database, always exits 0.
+                        session's context is at or above --ctx-limit, and shows the
+                        morning brief on the first prompt of the day. Silent otherwise,
+                        always exits 0. Only that first prompt opens the database.
   export                One row per stored turn, as CSV or JSON Lines
   import <file>         Merge JSON Lines from another machine (idempotent)
   prune                 Remove records older than a date (dry run without --yes)
@@ -114,6 +121,8 @@ Examples:
   ai-usage setup                    # one command: MCP + status line + hook
   ai-usage setup --dry-run          # preview first, write nothing
   ai-usage glance                   # limit pace, cache, waste today, next action
+  ai-usage receipt                  # today's line, as the SessionEnd hook shows it
+  ai-usage brief                    # yesterday's line, as the morning brief shows it
   ai-usage guard --amount 500 --basis estimated
   ai-usage sync
   ai-usage stats --today

@@ -36,8 +36,9 @@ import { delimiter, dirname, join } from 'node:path';
  * What gets written:
  *
  * - Claude Code: `mcpServers.ai-usage` in `~/.claude.json` (user scope, the
- *   file `claude mcp add -s user` writes), plus `statusLine` and the
- *   `UserPromptSubmit` hook in `~/.claude/settings.json`.
+ *   file `claude mcp add -s user` writes), plus `statusLine`, the
+ *   `UserPromptSubmit` hook (context warning + morning brief) and the
+ *   `SessionEnd` receipt hook in `~/.claude/settings.json`.
  * - Codex: the `[mcp_servers.ai-usage]` table in `~/.codex/config.toml`
  *   (`$CODEX_HOME` honoured), appended as text -- the rest of the TOML is
  *   never re-serialised, so comments and formatting survive.
@@ -57,7 +58,7 @@ export interface SetupChange {
   path: string;
   /** added | already-present | conflict | removed | not-present | error */
   action: 'added' | 'already-present' | 'conflict' | 'removed' | 'not-present' | 'error';
-  /** What the entry is: "MCP server", "status line", "prompt hook". */
+  /** What the entry is: "MCP server", "status line", "prompt hook", "session-end receipt". */
   entry: string;
   detail: string;
 }
@@ -406,93 +407,123 @@ class Setup {
       });
     }
 
-    // --- prompt hook -----------------------------------------------------
-    const hooks = isObject(settings.hooks) ? settings.hooks : undefined;
-    const matchers = Array.isArray(hooks?.UserPromptSubmit) ? hooks.UserPromptSubmit : undefined;
-    const hookPresent = (matchers ?? []).some(
-      (m) =>
-        isObject(m) &&
-        Array.isArray(m.hooks) &&
-        m.hooks.some(
-          (h) =>
-            isObject(h) && typeof h.command === 'string' && commandRunning('hook').test(h.command),
-        ),
-    );
-    if (this.undo) {
-      if (!hookPresent) {
+    // --- hooks -----------------------------------------------------------
+    // The prompt hook (context warning + once-a-day morning brief) and the
+    // SessionEnd receipt hook follow the same merge rules as everything else
+    // here. The receipt hook's timeout also raises Claude Code's SessionEnd
+    // budget from its 1.5s default, which a sync would not fit in.
+    const hookSpecs = [
+      {
+        event: 'UserPromptSubmit',
+        entry: 'prompt hook',
+        sub: 'hook',
+        command: `${this.cliCommand} hook`,
+        detail:
+          'warns before a prompt re-reads a huge context, and shows the morning brief ' +
+          'on the first prompt of the day (AI_USAGE_NO_MORNING_BRIEF=1 turns that off)',
+      },
+      {
+        event: 'SessionEnd',
+        entry: 'session-end receipt',
+        sub: 'receipt',
+        command: `${this.cliCommand} receipt --hook`,
+        detail:
+          "one-line receipt when a session ends: today's tokens and waste vs yesterday, " +
+          'limit pace, one action (AI_USAGE_NO_RECEIPT=1 turns it off)',
+      },
+    ] as const;
+    for (const spec of hookSpecs) {
+      const hooks = isObject(settings.hooks) ? settings.hooks : undefined;
+      const matchers: unknown[] | undefined = Array.isArray(hooks?.[spec.event])
+        ? (hooks[spec.event] as unknown[])
+        : undefined;
+      const present = (matchers ?? []).some(
+        (m) =>
+          isObject(m) &&
+          Array.isArray(m.hooks) &&
+          m.hooks.some(
+            (h) =>
+              isObject(h) &&
+              typeof h.command === 'string' &&
+              commandRunning(spec.sub).test(h.command),
+          ),
+      );
+      if (this.undo) {
+        if (!present) {
+          this.record({
+            client: 'claude-code',
+            path,
+            entry: spec.entry,
+            action: 'not-present',
+            detail: `no ai-usage hook under hooks.${spec.event}`,
+          });
+        } else {
+          const kept = (matchers ?? [])
+            .map((m) => {
+              if (!isObject(m) || !Array.isArray(m.hooks)) return m;
+              return {
+                ...m,
+                hooks: m.hooks.filter(
+                  (h) =>
+                    !(
+                      isObject(h) &&
+                      typeof h.command === 'string' &&
+                      commandRunning(spec.sub).test(h.command)
+                    ),
+                ),
+              };
+            })
+            .filter((m) => !isObject(m) || !Array.isArray(m.hooks) || m.hooks.length > 0);
+          if (hooks) {
+            if (kept.length > 0) hooks[spec.event] = kept;
+            else delete hooks[spec.event];
+            if (Object.keys(hooks).length === 0) delete settings.hooks;
+          }
+          dirty = true;
+          this.record({
+            client: 'claude-code',
+            path,
+            entry: spec.entry,
+            action: 'removed',
+            detail: `removed the ai-usage ${spec.event} hook`,
+          });
+        }
+      } else if (present) {
         this.record({
           client: 'claude-code',
           path,
-          entry: 'prompt hook',
-          action: 'not-present',
-          detail: 'no ai-usage hook under hooks.UserPromptSubmit',
+          entry: spec.entry,
+          action: 'already-present',
+          detail: `an ai-usage hook is already under hooks.${spec.event}`,
+        });
+      } else if (
+        (settings.hooks !== undefined && !hooks) ||
+        (hooks?.[spec.event] !== undefined && !matchers)
+      ) {
+        this.record({
+          client: 'claude-code',
+          path,
+          entry: spec.entry,
+          action: 'error',
+          detail: `hooks.${spec.event} is not the shape Claude Code writes. Left untouched.`,
         });
       } else {
-        const kept = (matchers ?? [])
-          .map((m) => {
-            if (!isObject(m) || !Array.isArray(m.hooks)) return m;
-            return {
-              ...m,
-              hooks: m.hooks.filter(
-                (h) =>
-                  !(
-                    isObject(h) &&
-                    typeof h.command === 'string' &&
-                    commandRunning('hook').test(h.command)
-                  ),
-              ),
-            };
-          })
-          .filter((m) => !isObject(m) || !Array.isArray(m.hooks) || m.hooks.length > 0);
-        if (hooks) {
-          if (kept.length > 0) hooks.UserPromptSubmit = kept;
-          else delete hooks.UserPromptSubmit;
-          if (Object.keys(hooks).length === 0) delete settings.hooks;
-        }
+        settings.hooks = {
+          ...(hooks ?? {}),
+          [spec.event]: [
+            ...(matchers ?? []),
+            { hooks: [{ type: 'command', command: spec.command, timeout: 10 }] },
+          ],
+        };
         dirty = true;
         this.record({
           client: 'claude-code',
           path,
-          entry: 'prompt hook',
-          action: 'removed',
-          detail: 'removed the ai-usage UserPromptSubmit hook',
+          entry: spec.entry,
+          action: 'added',
+          detail: `added ${spec.event} hook "${spec.command}" (${spec.detail})`,
         });
       }
-    } else if (hookPresent) {
-      this.record({
-        client: 'claude-code',
-        path,
-        entry: 'prompt hook',
-        action: 'already-present',
-        detail: 'an ai-usage hook is already under hooks.UserPromptSubmit',
-      });
-    } else if (
-      (settings.hooks !== undefined && !hooks) ||
-      (hooks?.UserPromptSubmit !== undefined && !matchers)
-    ) {
-      this.record({
-        client: 'claude-code',
-        path,
-        entry: 'prompt hook',
-        action: 'error',
-        detail: 'hooks.UserPromptSubmit is not the shape Claude Code writes. Left untouched.',
-      });
-    } else {
-      settings.hooks = {
-        ...(hooks ?? {}),
-        UserPromptSubmit: [
-          ...(matchers ?? []),
-          { hooks: [{ type: 'command', command: `${this.cliCommand} hook`, timeout: 10 }] },
-        ],
-      };
-      dirty = true;
-      this.record({
-        client: 'claude-code',
-        path,
-        entry: 'prompt hook',
-        action: 'added',
-        detail: `added UserPromptSubmit hook "${this.cliCommand} hook" (warns before a prompt re-reads a huge context)`,
-      });
     }
 
     if (dirty) this.writeJson(path, settings);

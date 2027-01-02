@@ -3,8 +3,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 /**
- * Whether the two Claude Code integrations that are not an MCP server -- the
- * status line and the prompt hook -- are switched on.
+ * Whether the Claude Code integrations that are not an MCP server -- the
+ * status line, the prompt hook and the session-end receipt hook -- are switched on.
  *
  * Both need an entry in Claude Code's own `settings.json`. Updating the package
  * cannot add that entry, so an existing user who upgrades gets the code and none
@@ -28,6 +28,8 @@ export interface ClaudeIntegrations {
   statusLine: boolean;
   /** A `UserPromptSubmit` hook command that runs `ai-usage hook`. */
   hook: boolean;
+  /** A `SessionEnd` hook command that runs `ai-usage receipt`. */
+  receiptHook: boolean;
 }
 
 /**
@@ -39,6 +41,7 @@ export interface ClaudeIntegrations {
 const commandRunning = (sub: string) => new RegExp(`ai-usage\\S*\\s+${sub}(?:\\s|$)`);
 const STATUSLINE = commandRunning('statusline');
 const HOOK = commandRunning('hook');
+const RECEIPT = commandRunning('receipt');
 
 /**
  * Where Claude Code keeps its user settings: the same candidates, in the same
@@ -60,7 +63,7 @@ export function claudeSettingsPath(): string {
 }
 
 export function readClaudeIntegrations(path: string = claudeSettingsPath()): ClaudeIntegrations {
-  const none = { settingsPath: path, statusLine: false, hook: false };
+  const none = { settingsPath: path, statusLine: false, hook: false, receiptHook: false };
   if (!existsSync(path)) return { ...none, found: false };
 
   let settings: unknown;
@@ -78,20 +81,21 @@ export function readClaudeIntegrations(path: string = claudeSettingsPath()): Cla
     settingsPath: path,
     found: true,
     statusLine: typeof statusLine === 'string' && STATUSLINE.test(statusLine),
-    hook: hookCommands(settings).some((command) => HOOK.test(command)),
+    hook: hookCommands(settings, 'UserPromptSubmit').some((command) => HOOK.test(command)),
+    receiptHook: hookCommands(settings, 'SessionEnd').some((command) => RECEIPT.test(command)),
   };
 }
 
 /**
- * Every command under `hooks.UserPromptSubmit[].hooks[]`. Each level is checked
+ * Every command under `hooks.<event>[].hooks[]`. Each level is checked
  * rather than trusted: this is a file people edit by hand, and a malformed entry
  * should read as "no hook", not as a crash in `status`.
  */
-function hookCommands(settings: Record<string, unknown>): string[] {
+function hookCommands(settings: Record<string, unknown>, event: string): string[] {
   const hooks = settings.hooks;
-  if (!isObject(hooks) || !Array.isArray(hooks.UserPromptSubmit)) return [];
+  if (!isObject(hooks) || !Array.isArray(hooks[event])) return [];
   const commands: string[] = [];
-  for (const matcher of hooks.UserPromptSubmit as unknown[]) {
+  for (const matcher of hooks[event] as unknown[]) {
     if (!isObject(matcher) || !Array.isArray(matcher.hooks)) continue;
     for (const hook of matcher.hooks as unknown[]) {
       if (isObject(hook) && typeof hook.command === 'string') commands.push(hook.command);

@@ -7,8 +7,8 @@ npx ai-usage-mcp setup
 ```
 
 This wires the MCP server into Claude Code (`~/.claude.json`, user scope) and Codex
-(`~/.codex/config.toml`), and adds the Claude Code [status line and prompt
-hook](STATUS_LINE.md). It only configures clients it detects on the machine
+(`~/.codex/config.toml`), and adds the Claude Code [status line, prompt hook and
+session-end receipt hook](STATUS_LINE.md). It only configures clients it detects on the machine
 (`--client claude-code|codex` names one explicitly), merges into your existing config
 rather than replacing it, backs every changed file up to
 `<file>.ai-usage-backup-<timestamp>` first, and leaves an entry that already points
@@ -18,7 +18,7 @@ untouched. `ai-usage setup --dry-run` previews every change and writes nothing;
 afterwards to pick up the MCP server.
 
 The MCP entry runs `npx -y ai-usage-mcp`, so nothing needs installing first. The
-status line and hook use a globally installed `ai-usage` when one is on PATH (faster,
+status line and hooks use a globally installed `ai-usage` when one is on PATH (faster,
 they run on every message) and the npx form otherwise.
 
 ## Other MCP clients

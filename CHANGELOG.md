@@ -7,6 +7,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Session-end receipt and morning brief.** `ai-usage setup` now also wires a
+  Claude Code `SessionEnd` hook: when a session ends, one line shows today's
+  tokens and waste against yesterday, limit pace, and the one action worth
+  taking next (`ai-usage receipt` prints the same line on demand;
+  `AI_USAGE_NO_RECEIPT=1` turns the hook off). The existing prompt hook shows
+  a morning brief on the first prompt of the local day -- yesterday's waste,
+  its biggest cache break with the likely cause, and today's one action
+  (`ai-usage brief` on demand; `AI_USAGE_NO_MORNING_BRIEF=1` off). Both are
+  composed from the daily glance/report, so the numbers cannot disagree;
+  unavailable figures stay unavailable, never 0. Existing installs get the
+  morning brief on upgrade; run `ai-usage setup` again for the receipt hook
+  (`ai-usage status` says whether it is on).
+
 ## [0.20.1] - 2026-12-29
 
 ### Fixed

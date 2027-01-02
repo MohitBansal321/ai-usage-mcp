@@ -20,6 +20,7 @@ import type { BudgetReport, Projection } from './budget-service.js';
 import type { UsageReport } from './report-service.js';
 import type { SetupReport } from './setup-service.js';
 import type { DailyGlance } from './glance-service.js';
+import type { MorningBrief, SessionReceipt } from './habit-service.js';
 import type { GuardDecision } from './budget-guard-service.js';
 import type {
   PlanPace,
@@ -832,7 +833,7 @@ export function formatStatus(status: StatusReport, update?: UpdateInfo | null): 
 function describeClaudeIntegrations(status: StatusReport): string[] {
   const it = status.claudeIntegrations;
   const usesClaude = status.collectors.some((c) => c.client === 'claude-code' && c.available);
-  if (!usesClaude && !it.statusLine && !it.hook && !it.error) return [];
+  if (!usesClaude && !it.statusLine && !it.hook && !it.receiptHook && !it.error) return [];
 
   const out = ['', `Claude Code integrations (${it.settingsPath}):`];
   if (it.error) {
@@ -844,23 +845,31 @@ function describeClaudeIntegrations(status: StatusReport): string[] {
     `  Status line:  ${state(it.statusLine)} -- plan limits, today's cost, cache and context size`,
   );
   out.push(
-    `  Prompt hook:  ${state(it.hook)} -- asks Claude to suggest /compact when context is large`,
+    `  Prompt hook:  ${state(it.hook)} -- /compact warning when context is large, morning brief on the first prompt of the day`,
   );
-  if (it.statusLine && it.hook) return out;
+  out.push(`  Receipt hook: ${state(it.receiptHook)} -- one-line receipt when a session ends`);
+  if (it.statusLine && it.hook && it.receiptHook) return out;
 
   out.push('  To turn on what is missing, add to that file (keep the keys already there):');
   if (!it.statusLine) {
     out.push('    "statusLine": { "type": "command", "command": "ai-usage statusline" }');
   }
-  if (!it.hook) {
-    out.push(
-      '    "hooks": { "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "ai-usage hook", "timeout": 10 }] }] }',
-    );
+  if (!it.hook || !it.receiptHook) {
+    const events: string[] = [];
+    if (!it.hook)
+      events.push(
+        '"UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "ai-usage hook", "timeout": 10 }] }]',
+      );
+    if (!it.receiptHook)
+      events.push(
+        '"SessionEnd": [{ "hooks": [{ "type": "command", "command": "ai-usage receipt --hook", "timeout": 10 }] }]',
+      );
+    out.push(`    "hooks": { ${events.join(', ')} }`);
   }
   // Claude Code merges project settings too, and those are not read here.
   // Most people run only the MCP server, through npx, so `ai-usage` is not on
   // their PATH and the entries above would fail without this.
-  out.push('  Both run the `ai-usage` command, so it must be on your PATH: npm i -g ai-usage-mcp');
+  out.push('  These run the `ai-usage` command, so it must be on your PATH: npm i -g ai-usage-mcp');
   out.push("  An entry in a project's .claude/settings.json is not checked.");
   return out;
 }
@@ -1618,6 +1627,168 @@ export function formatGlance(glance: DailyGlance): string {
   }
   for (const caveat of glance.caveats) out.push(`Note: ${caveat}`);
   return out.join('\n');
+}
+
+/** One line, whatever a session title contains. */
+function oneLine(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+/** Cost buckets for a habit line, always labelled, never summed. */
+function habitCost(cost: AggregateRow['cost']): string {
+  const parts: string[] = [];
+  if (cost.estimatedRecords > 0) parts.push(`${usd(cost.estimated)} API-equivalent`);
+  if (cost.reportedRecords > 0) parts.push(`${usd(cost.reported)} reported`);
+  return parts.length > 0 ? parts.join(', ') : 'cost unavailable';
+}
+
+function signedPercent(fraction: number): string {
+  const value = fraction * 100;
+  return `${value >= 0 ? '+' : ''}${value.toFixed(0)}%`;
+}
+
+function receiptAction(receipt: SessionReceipt): string {
+  const action = receipt.action;
+  if (action) {
+    const name = oneLine(action.title ?? action.sessionId.slice(0, 8));
+    return action.kind === 'compact-now'
+      ? `/compact "${name}" before the next message` +
+          (action.estimatedSaving !== undefined
+            ? ` (saves ~${usd(action.estimatedSaving)} API-equivalent per turn)`
+            : '')
+      : `don't resume "${name}" cold -- fresh session or /compact first`;
+  }
+  if (receipt.waste.verdict === 'no-data')
+    return 'nothing priced today yet -- check `ai-usage glance` tomorrow';
+  return 'keep compacting around ~100k context, fresh session per task';
+}
+
+function receiptPace(receipt: SessionReceipt): string {
+  const current = receipt.plan.windows.filter((w) => w.state === 'current' && w.latest);
+  const window = current.find((w) => w.window === 'five_hour') ?? current[0];
+  if (!window?.latest) return 'limit pace unavailable (no reading recorded)';
+  const name = window.window === 'five_hour' ? '5-hour limit' : 'weekly limit';
+  let line = `${name} ${planPercent(window.latest.usedPercent)} used`;
+  if (window.pace?.fullBeforeReset && window.pace.reachesFullAt)
+    line += `, pace hits 100% at ${clock(window.pace.reachesFullAt)} before the reset`;
+  else if (window.pace?.reachesFullAt)
+    line += `, pace reaches 100% at ${clock(window.pace.reachesFullAt)}, after the reset`;
+  else line += `, resets ${dayClock(window.latest.resetsAt)}`;
+  return line;
+}
+
+/**
+ * The session-end receipt: one line -- today's number, yesterday's delta,
+ * limit pace, one action. Short enough to read while the terminal closes.
+ */
+export function formatReceipt(receipt: SessionReceipt): string {
+  if (receipt.today.records === 0)
+    return (
+      `ai-usage receipt -- no turns recorded today; ${receiptPace(receipt)}; ` +
+      `next: ${receiptAction(receipt)}.`
+    );
+  const waste =
+    receipt.waste.wasteShare !== undefined
+      ? `waste ${pct(receipt.waste.wasteShare)}` +
+        (receipt.yesterday.waste.wasteShare !== undefined &&
+        receipt.yesterday.wasteDeltaPoints !== undefined
+          ? ` (yesterday ${pct(receipt.yesterday.waste.wasteShare)}, ` +
+            `${receipt.yesterday.wasteDeltaPoints >= 0 ? '+' : ''}` +
+            `${receipt.yesterday.wasteDeltaPoints.toFixed(1)} pts)`
+          : ' (no yesterday baseline)')
+      : 'waste unavailable (no priced turns today)';
+  const tokens =
+    `${compact(receipt.today.totalTokens)} tokens in ${int(receipt.today.records)} turns ` +
+    `(${habitCost(receipt.today.cost)})` +
+    (receipt.yesterday.tokenDelta !== undefined
+      ? `, ${signedPercent(receipt.yesterday.tokenDelta)} vs yesterday`
+      : '');
+  return oneLine(
+    `ai-usage receipt -- today ${tokens}; ${waste}; ${receiptPace(receipt)}; ` +
+      `next: ${receiptAction(receipt)}.`,
+  );
+}
+
+/**
+ * What the SessionEnd hook prints. Claude Code discards a SessionEnd hook's
+ * `systemMessage`, so the receipt also rides `terminalSequence` as an OSC 777
+ * desktop notification, which Claude Code emits for events that discard
+ * systemMessage. The systemMessage stays for SDK/stream-json surfaces.
+ * Terminals without OSC 777 show nothing -- `ai-usage receipt` prints the
+ * same line on demand.
+ */
+export function formatReceiptHook(receipt: SessionReceipt): string {
+  const line = formatReceipt(receipt);
+  // OSC 777 fields are semicolon-separated and BEL-terminated; neither may
+  // appear inside the body.
+  // eslint-disable-next-line no-control-regex -- stripping control chars is the point
+  const body = line.replace(/[;\u0000-\u001f\u007f]/g, ' ');
+  return JSON.stringify({
+    systemMessage: line,
+    terminalSequence: `\u001b]777;notify;ai-usage receipt;${body}\u0007`,
+  });
+}
+
+/**
+ * The morning brief: one line -- yesterday's number and waste, its biggest
+ * cache break, and today's one action.
+ */
+export function formatMorningBrief(brief: MorningBrief): string {
+  const yesterday = brief.yesterday;
+  if (yesterday.totals.records === 0)
+    return oneLine(`ai-usage morning brief -- no turns recorded yesterday; today: ${brief.action}`);
+  const waste =
+    yesterday.waste.wasteShare !== undefined
+      ? `waste ${pct(yesterday.waste.wasteShare)}`
+      : 'waste unavailable (no priced turns)';
+  let line =
+    `ai-usage morning brief -- yesterday ${compact(yesterday.totals.totalTokens)} tokens ` +
+    `in ${int(yesterday.totals.records)} turns (${habitCost(yesterday.totals.cost)}), ${waste}`;
+  const biggest = brief.biggestCacheBreak;
+  if (biggest) {
+    const cause = biggest.explanation.split('Likely cause: ')[1]?.replace(/\.$/, '');
+    line +=
+      `; biggest cache break ${clock(biggest.timestamp)} rewrote ` +
+      `${compact(biggest.cacheWriteTokens)} tokens` +
+      (biggest.estimatedExtraCost !== undefined
+        ? ` (+${usd(biggest.estimatedExtraCost)} API-equivalent)`
+        : ' (extra cost unavailable)') +
+      (cause ? ` -- ${cause}` : '');
+  } else {
+    line += '; no cache break detected yesterday';
+  }
+  return oneLine(`${line}; today: ${brief.action}`);
+}
+
+/**
+ * What the prompt hook prints on the first prompt of the day: the brief as a
+ * system message for the person, and as additional context so the agent can
+ * act on it, merged with any context warning the same prompt produced.
+ */
+export function formatMorningBriefHook(brief: MorningBrief, contextOutput?: string): string {
+  const line = formatMorningBrief(brief);
+  let systemMessage = line;
+  let additionalContext =
+    `${line} Briefly mention this to the user before starting, then continue ` +
+    'with their request.';
+  if (contextOutput) {
+    try {
+      const parsed = JSON.parse(contextOutput) as {
+        systemMessage?: unknown;
+        hookSpecificOutput?: { additionalContext?: unknown };
+      };
+      if (typeof parsed.systemMessage === 'string')
+        systemMessage = `${line}\n${parsed.systemMessage}`;
+      if (typeof parsed.hookSpecificOutput?.additionalContext === 'string')
+        additionalContext = `${additionalContext}\n${parsed.hookSpecificOutput.additionalContext}`;
+    } catch {
+      // A context output we cannot parse is dropped, never the brief.
+    }
+  }
+  return JSON.stringify({
+    hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext },
+    systemMessage,
+  });
 }
 
 /** The budget guard decision, with the warning first when there is one. */

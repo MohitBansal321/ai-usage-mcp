@@ -11,6 +11,7 @@ import type { PageRequest } from '../db/repositories/usage-repository.js';
 import { checkForUpdate } from '../services/update-check.js';
 import { maybeShowStarPrompt } from './star-prompt.js';
 import { runSetup, type SetupClient } from '../services/setup-service.js';
+import { receiptEnabled } from '../services/habit-service.js';
 import {
   formatBreakdown,
   formatBudget,
@@ -21,7 +22,10 @@ import {
   formatGuard,
   formatImport,
   formatModels,
+  formatMorningBrief,
   formatProjects,
+  formatReceipt,
+  formatReceiptHook,
   formatPlanUsage,
   formatPrune,
   formatSessionDetail,
@@ -112,6 +116,8 @@ const READS_STORED_USAGE = new Set([
   'counterfactual',
   'glance',
   'guard',
+  'receipt',
+  'brief',
 ]);
 
 /** Same knob and default as the MCP server's freshness gate. */
@@ -158,6 +164,34 @@ export async function run(argv: string[]): Promise<number> {
     const breached = emit(args, formatSetup(report), report);
     if (breached) return THRESHOLD_EXIT;
     return report.failed ? 1 : 0;
+  }
+
+  if (args.command === 'receipt' && args.hook) {
+    // Claude Code's SessionEnd hook. It must never fail the session ending:
+    // every error is a stderr line and exit 0, and the opt-out is silence.
+    if (!receiptEnabled()) return 0;
+    let hookService: UsageService | undefined;
+    try {
+      await readStdin(); // the SessionEnd payload; nothing in it changes the receipt
+      hookService = UsageService.open();
+      try {
+        // The session that just ended wrote its last turns after the last
+        // sync, so freshness is not enough here.
+        await hookService.sync();
+      } catch (err) {
+        process.stderr.write(
+          `ai-usage: sync failed, receipt from stored data: ${(err as Error).message}\n`,
+        );
+      }
+      const receipt = hookService.sessionReceipt();
+      // A session that recorded no turns today has nothing to receipt.
+      if (receipt.today.records > 0) process.stdout.write(`${formatReceiptHook(receipt)}\n`);
+    } catch (err) {
+      process.stderr.write(`ai-usage: receipt hook failed: ${(err as Error).message}\n`);
+    } finally {
+      hookService?.close();
+    }
+    return 0;
   }
 
   const service = UsageService.open();
@@ -448,6 +482,16 @@ export async function run(argv: string[]): Promise<number> {
       case 'glance': {
         const glance = service.dailyGlance();
         return emit(args, formatGlance(glance), glance) ? THRESHOLD_EXIT : 0;
+      }
+
+      case 'receipt': {
+        const receipt = service.sessionReceipt();
+        return emit(args, formatReceipt(receipt), receipt) ? THRESHOLD_EXIT : 0;
+      }
+
+      case 'brief': {
+        const brief = service.morningBrief();
+        return emit(args, formatMorningBrief(brief), brief) ? THRESHOLD_EXIT : 0;
       }
 
       case 'guard': {

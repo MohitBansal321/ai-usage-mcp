@@ -308,6 +308,7 @@ describe('formatStatus', () => {
       found: false,
       statusLine: false,
       hook: false,
+      receiptHook: false,
     },
   };
   const claudeCollector = {
@@ -392,6 +393,8 @@ describe('formatStatus', () => {
     expect(text).toContain('Claude Code integrations (/home/u/.claude/settings.json):');
     expect(text).toContain('  Status line:  not found');
     expect(text).toContain('  Prompt hook:  not found');
+    expect(text).toContain('  Receipt hook: not found');
+    expect(text).toContain('"command": "ai-usage receipt --hook"');
     expect(text).toContain('"command": "ai-usage statusline"');
     expect(text).toContain('"command": "ai-usage hook"');
     expect(text).toContain('it must be on your PATH: npm i -g ai-usage-mcp');
@@ -409,7 +412,7 @@ describe('formatStatus', () => {
     expect(hookOnly).toContain('"command": "ai-usage statusline"');
   });
 
-  it('prints no setup hints once both integrations are on', () => {
+  it('prints no setup hints once all integrations are on', () => {
     const text = formatStatus(
       {
         ...status,
@@ -419,6 +422,7 @@ describe('formatStatus', () => {
           found: true,
           statusLine: true,
           hook: true,
+          receiptHook: true,
         },
       },
       null,
