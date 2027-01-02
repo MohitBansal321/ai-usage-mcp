@@ -23,6 +23,10 @@ describe('context watch (CLI)', () => {
     AI_USAGE_CLAUDE_PROJECTS: join(dir, 'absent-projects'),
     AI_USAGE_CODEX_HOME: join(dir, 'absent-codex-home'),
     AI_USAGE_NO_UPDATE_CHECK: '1',
+    AI_USAGE_HOME: dir,
+    // The context warning is under test here; the morning brief has its own
+    // tests and would claim the day and open the database on first prompt.
+    AI_USAGE_NO_MORNING_BRIEF: '1',
   };
   delete baseEnv.NO_COLOR;
   delete baseEnv.AI_USAGE_CTX_WARN;
@@ -123,7 +127,7 @@ describe('context watch (CLI)', () => {
       expect(r.stdout).toContain('hookSpecificOutput');
     });
 
-    it('opens no database', () => {
+    it('opens no database for the context warning', () => {
       writeTranscript(260_000);
       run(['hook'], payload());
       expect(existsSync(dbPath)).toBe(false);

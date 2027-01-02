@@ -62,6 +62,8 @@ export interface ParsedArgs {
   undo: boolean;
   /** guard only: warn from this fraction of the budget used (0-1). */
   warnAt?: number;
+  /** receipt only: Claude Code SessionEnd hook form -- JSON out, always exit 0. */
+  hook: boolean;
   help: boolean;
 }
 
@@ -187,6 +189,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
     help: false,
     compare: false,
     yes: false,
+    hook: false,
   };
 
   const rest = [...argv];
@@ -359,6 +362,9 @@ export function parseArgs(argv: string[]): ParsedArgs {
       case '--undo':
         args.undo = true;
         break;
+      case '--hook':
+        args.hook = true;
+        break;
       case '--warn-at': {
         const value = toNumber('--warn-at', requireValue('--warn-at', rest.shift()));
         if (value <= 0 || value > 1)
@@ -419,6 +425,11 @@ export function parseArgs(argv: string[]): ParsedArgs {
     throw new ArgError(
       `--dry-run and --undo belong to the setup command, not "${args.command}". ` +
         'Example: ai-usage setup --dry-run',
+    );
+  if (args.hook && args.command !== 'receipt')
+    throw new ArgError(
+      `--hook belongs to the receipt command, not "${args.command}". ` +
+        'Example: ai-usage receipt --hook',
     );
   if (args.warnAt !== undefined && args.command !== 'guard')
     throw new ArgError(

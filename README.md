@@ -61,7 +61,7 @@ tokens go, a ⭐ on [GitHub](https://github.com/MohitBansal321/ai-usage-mcp) hel
 developers find it.
 
 **Then just ask your agent.** Connect it once — one command wires the MCP server into
-Claude Code and Codex, and makes ai-usage your Claude Code status line and prompt hook:
+Claude Code and Codex, and makes ai-usage your Claude Code status line, prompt hook and session-end receipt hook:
 
 ```bash
 npx ai-usage-mcp setup
@@ -93,7 +93,10 @@ OpenCode, Cursor, VS Code, Windsurf and Claude Desktop are under [Install](#inst
   to compact ("compact now — about $X API-equivalent per further turn at this session's
   measured rate") and the one not to resume cold past the prompt-cache TTL.
   `ai-usage glance` is the daily screen: limit pace, today's cache hit rate, today's
-  waste, and that one action. And `budget_guard` lets your agent check a budget
+  waste, and that one action. And it comes to you: a one-line **receipt** when a Claude
+  Code session ends (today vs yesterday, limit pace, next action) and a **morning brief**
+  on the first prompt of the day (yesterday's waste and biggest cache break, today's one
+  action) -- `ai-usage receipt` / `ai-usage brief` print the same lines on demand. And `budget_guard` lets your agent check a budget
   _before_ expensive work — asking you directly through MCP elicitation where the
   client supports it, instead of reporting the overspend afterwards.
 - **It shows your Pro/Max limits while you work.** Claude Code writes the 5-hour and weekly
@@ -399,7 +402,8 @@ status line. With `ai-usage statusline` as yours, the limits are recorded, with 
 and when the current pace would reach 100%. Today's cost and the session's cache hit rate and
 breaks are shown beside them, and `plan_usage` answers the same from inside a conversation.
 `ai-usage hook` warns before a prompt when the session's context has grown expensive to
-re-send. `ai-usage status` says whether each one is switched on. Setup and details are in
+re-send, and shows the morning brief on the first prompt of the day; a `SessionEnd` hook
+shows the receipt when a session ends. `ai-usage status` says whether each one is switched on. Setup and details are in
 [docs/STATUS_LINE.md](docs/STATUS_LINE.md).
 
 ## Resources and prompts
@@ -446,7 +450,9 @@ ai-usage session ID  # one session in detail
 ai-usage daily       # per-day breakdown
 ai-usage counterfactual  # these tokens on another model (--target-models a,b)
 ai-usage verify      # re-read the sources and diff them against the local database
-ai-usage hook        # Claude Code UserPromptSubmit hook: warns when context is large
+ai-usage receipt     # today's one line, as the SessionEnd hook shows it
+ai-usage brief       # yesterday's one line, as the morning brief shows it
+ai-usage hook        # Claude Code UserPromptSubmit hook: context warning + morning brief
 ```
 
 Add `--json` to any command for machine-readable output.

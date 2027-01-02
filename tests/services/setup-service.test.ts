@@ -49,7 +49,7 @@ describe('ai-usage setup', () => {
     });
     expect(report.failed).toBe(false);
     expect(report.clients).toEqual(['claude-code', 'codex']);
-    expect(report.changes.filter((c) => c.action === 'added')).toHaveLength(4);
+    expect(report.changes.filter((c) => c.action === 'added')).toHaveLength(5);
 
     const claudeJson = readJson(join(h, '.claude.json'));
     expect(claudeJson.theme).toBe('dark');
@@ -64,6 +64,7 @@ describe('ai-usage setup', () => {
     const hooks = settings.hooks as Record<string, unknown[]>;
     expect(hooks.Stop).toHaveLength(1);
     expect(JSON.stringify(hooks.UserPromptSubmit)).toContain('ai-usage hook');
+    expect(JSON.stringify(hooks.SessionEnd)).toContain('ai-usage receipt --hook');
 
     const toml = readFileSync(join(h, '.codex', 'config.toml'), 'utf8');
     expect(toml).toContain('# my codex config');
@@ -130,8 +131,9 @@ describe('ai-usage setup', () => {
       type: 'command',
       command: 'my-statusline',
     });
-    // The hook, which conflicts with nothing, is still added.
+    // The hooks, which conflict with nothing, are still added.
     expect(report.changes.find((c) => c.entry === 'prompt hook')?.action).toBe('added');
+    expect(report.changes.find((c) => c.entry === 'session-end receipt')?.action).toBe('added');
   });
 
   it('leaves malformed JSON byte-identical and reports the error', () => {
@@ -156,7 +158,7 @@ describe('ai-usage setup', () => {
     runSetup({ homeDir: h, env: {}, platform: 'linux', globalInstall: true, now: NOW });
 
     const report = runSetup({ homeDir: h, env: {}, platform: 'linux', undo: true, now: NOW });
-    expect(report.changes.filter((c) => c.action === 'removed')).toHaveLength(4);
+    expect(report.changes.filter((c) => c.action === 'removed')).toHaveLength(5);
     expect(readJson(join(h, '.claude.json')).mcpServers).toEqual({});
     const settings = readJson(join(h, '.claude', 'settings.json'));
     expect(settings.statusLine).toBeUndefined();

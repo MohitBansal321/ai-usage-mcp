@@ -10,7 +10,8 @@ limits is left, and Claude Code writes it to no file. It does pass it to a confi
 npm install -g ai-usage-mcp
 ```
 
-`ai-usage setup` adds this for you (with the MCP server and the prompt hook). By hand,
+`ai-usage setup` adds this for you (with the MCP server, the prompt hook and the
+session-end receipt hook). By hand,
 add this to `~/.claude/settings.json` (keep the keys already there):
 
 ```json
@@ -72,6 +73,9 @@ Add both entries to `~/.claude/settings.json` (keep the keys already there):
   "hooks": {
     "UserPromptSubmit": [
       { "hooks": [{ "type": "command", "command": "ai-usage hook", "timeout": 10 }] }
+    ],
+    "SessionEnd": [
+      { "hooks": [{ "type": "command", "command": "ai-usage receipt --hook", "timeout": 10 }] }
     ]
   }
 }
@@ -86,11 +90,34 @@ re-read:
 ... · cache 96% · ctx 260k · compact now      red: 250k or more
 ```
 
-**The hook** runs before each prompt. Below 250k it prints nothing. At or above it, it tells
-Claude the size and that every turn re-sends all of it, and asks Claude to briefly suggest
-`/compact` (or `/clear`, for an unrelated task) before starting the new work, and shows you
-a one-line `systemMessage` saying the same. It never blocks or edits your prompt: it always
-exits 0, so even a broken setting cannot eat what you typed.
+**The hook** runs before each prompt. Below 250k it prints nothing -- except on the first
+prompt of the local day, when it shows the **morning brief**: yesterday's tokens and waste,
+its biggest cache break with the likely cause, and today's one action (sample data):
+
+```text
+ai-usage morning brief -- yesterday 3.10M tokens in 84 turns ($41.20 API-equivalent), waste 24.0%; biggest cache break 15:04 rewrote 180K tokens (+$1.20 API-equivalent) -- 32 minutes idle since the previous turn; the default 5-minute cache entry expired; today: After a long break, start a fresh session (or /compact first) instead of resuming cold.
+```
+
+At or above 250k it also tells Claude the size and that every turn re-sends all of it, and
+asks Claude to briefly suggest `/compact` (or `/clear`, for an unrelated task) before
+starting the new work, and shows you a one-line `systemMessage` saying the same. It never
+blocks or edits your prompt: it always exits 0, so even a broken setting cannot eat what
+you typed. `AI_USAGE_NO_MORNING_BRIEF=1` turns the brief off; `ai-usage brief` prints the
+same line on demand without claiming the day.
+
+**The receipt hook** runs when a session ends and shows one line -- today's tokens and
+waste against yesterday, limit pace, and the next action (sample data):
+
+```text
+ai-usage receipt -- today 4.20M tokens in 96 turns ($38.10 API-equivalent), -12% vs yesterday; waste 18.0% (yesterday 24.0%, -6.0 pts); 5-hour limit 62% used, pace reaches 100% at 16:40, after the reset; next: /compact "fix the flaky test" before the next message.
+```
+
+Claude Code discards a `SessionEnd` hook's `systemMessage`, so the receipt is delivered as
+a desktop notification (`terminalSequence`, OSC 777) for terminals that support it;
+`ai-usage receipt` prints the same line anywhere. It syncs incrementally first so the
+session that just ended is counted, always exits 0, and `AI_USAGE_NO_RECEIPT=1` turns it
+off. The `timeout: 10` also raises Claude Code's 1.5-second SessionEnd budget so the sync
+fits.
 
 **Changing the limits.** Both commands take `--ctx-warn` and `--ctx-limit`, as `150k`, `1.5m`
 or a plain count, and read `AI_USAGE_CTX_WARN` and `AI_USAGE_CTX_LIMIT` when no flag is given.
@@ -110,10 +137,11 @@ missing:
 ```text
 Claude Code integrations (/home/you/.claude/settings.json):
   Status line:  on -- plan limits, today's cost, cache and context size
-  Prompt hook:  not found -- asks Claude to suggest /compact when context is large
+  Prompt hook:  not found -- /compact warning when context is large, morning brief on the first prompt of the day
+  Receipt hook: not found -- one-line receipt when a session ends
   To turn on what is missing, add to that file (keep the keys already there):
-    "hooks": { "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "ai-usage hook", "timeout": 10 }] }] }
-  Both run the `ai-usage` command, so it must be on your PATH: npm i -g ai-usage-mcp
+    "hooks": { "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "ai-usage hook", "timeout": 10 }] }], "SessionEnd": [{ "hooks": [{ "type": "command", "command": "ai-usage receipt --hook", "timeout": 10 }] }] }
+  These run the `ai-usage` command, so it must be on your PATH: npm i -g ai-usage-mcp
   An entry in a project's .claude/settings.json is not checked.
 ```
 
@@ -125,8 +153,9 @@ rather than showing the old size. It is left out too when the transcript cannot 
 
 **What it does not do.** It warns; it never compacts or clears anything by itself. It reads
 only the last few hundred kilobytes of one transcript, takes the token counts from it, and
-stores nothing. The hook opens no database and syncs nothing, so it adds only a few tens of
-milliseconds to a prompt.
+stores nothing. The context warning opens no database and syncs nothing, so it adds only a
+few tens of milliseconds to a prompt; only the day's first prompt (the morning brief) and
+the session-end receipt sync incrementally and read the local database.
 
 Every period-based tool takes `projectPaths` (a list) to narrow the report to one or more projects. The pre-0.8.0 singular `projectPath` is still accepted.
 

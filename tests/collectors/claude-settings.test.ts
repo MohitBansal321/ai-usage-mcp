@@ -27,16 +27,20 @@ afterEach(() => {
 });
 
 describe('readClaudeIntegrations', () => {
-  it('finds both entries exactly as the README spells them', () => {
+  it('finds all entries exactly as the README spells them', () => {
     const path = settingsFile({
       statusLine: { type: 'command', command: 'ai-usage statusline' },
-      hooks: hookEntry('ai-usage hook'),
+      hooks: {
+        ...hookEntry('ai-usage hook'),
+        SessionEnd: [{ hooks: [{ type: 'command', command: 'ai-usage receipt --hook' }] }],
+      },
     });
     expect(readClaudeIntegrations(path)).toEqual({
       settingsPath: path,
       found: true,
       statusLine: true,
       hook: true,
+      receiptHook: true,
     });
   });
 
@@ -68,9 +72,15 @@ describe('readClaudeIntegrations', () => {
         // The right command under the wrong event never runs before a prompt.
         SessionStart: [{ hooks: [{ type: 'command', command: 'ai-usage hook' }] }],
         UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'ai-usage hooks-of-mine' }] }],
+        // And a receipt command under the wrong event never runs at session end.
+        Stop: [{ hooks: [{ type: 'command', command: 'ai-usage receipt --hook' }] }],
       },
     });
-    expect(readClaudeIntegrations(path)).toMatchObject({ statusLine: false, hook: false });
+    expect(readClaudeIntegrations(path)).toMatchObject({
+      statusLine: false,
+      hook: false,
+      receiptHook: false,
+    });
   });
 
   it('treats a missing file as no entries, not as an error', () => {
@@ -81,6 +91,7 @@ describe('readClaudeIntegrations', () => {
       found: false,
       statusLine: false,
       hook: false,
+      receiptHook: false,
     });
   });
 

@@ -54,6 +54,14 @@ import { VerifyService, type VerifyReport } from './verify-service.js';
 import { writePremiumPricer, type CacheBreakOptions } from './cache-breaks.js';
 import { ReportService, type UsageReport } from './report-service.js';
 import { composeGlance, type DailyGlance } from './glance-service.js';
+import {
+  biggestCacheBreak,
+  composeMorningBrief,
+  composeReceipt,
+  localMidnight,
+  type MorningBrief,
+  type SessionReceipt,
+} from './habit-service.js';
 import { overallCacheMetrics } from './cache-metrics.js';
 import { guardConfigFromEnv, guardDecision, type GuardDecision } from './budget-guard-service.js';
 import {
@@ -430,6 +438,55 @@ export class UsageService {
       cache: overallCacheMetrics(today, byClient),
       report,
       plan,
+    });
+  }
+
+  /** Yesterday's totals and report, on local-midnight bounds relative to `now`. */
+  private yesterday(now: Date): {
+    totals: ReturnType<UsageRepository['totals']>;
+    report: UsageReport;
+    filter: UsageFilter;
+  } {
+    const since = localMidnight(now, 1).toISOString();
+    const until = localMidnight(now, 0).toISOString();
+    const { filter } = this.filterFor({ since, until });
+    return {
+      totals: this.usageRepo.totals(filter),
+      report: this.usageReport({ since, until }),
+      filter,
+    };
+  }
+
+  /**
+   * The session-end receipt: today's tokens and waste, how both compare with
+   * yesterday, limit pace, and the one action worth taking next. Composed
+   * from the daily glance, so it cannot disagree with `ai-usage glance`.
+   */
+  sessionReceipt(now = new Date()): SessionReceipt {
+    const yesterday = this.yesterday(now);
+    return composeReceipt({
+      now,
+      glance: this.dailyGlance(now),
+      yesterdayTotals: yesterday.totals,
+      yesterdayReport: yesterday.report,
+    });
+  }
+
+  /**
+   * The morning brief: yesterday's waste, its biggest cache break, and the
+   * one action for today. Shown once a day by the prompt hook; the CLI
+   * `brief` command prints the same composition without claiming the day.
+   */
+  morningBrief(now = new Date()): MorningBrief {
+    const yesterday = this.yesterday(now);
+    return composeMorningBrief({
+      now,
+      yesterdayTotals: yesterday.totals,
+      yesterdayReport: yesterday.report,
+      biggestCacheBreak: biggestCacheBreak(
+        this.usageRepo.eachTurn(yesterday.filter),
+        writePremiumPricer(this.costService),
+      ),
     });
   }
 

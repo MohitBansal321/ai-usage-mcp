@@ -1,6 +1,7 @@
 import { readFileSync, existsSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { configDir } from '../services/config-dir.js';
+
 import type {
   CacheMultipliers,
   ModelPrice,
@@ -15,6 +16,8 @@ import {
   readCommunityPricing,
   withCommunityPricing,
 } from './community.js';
+
+export { configDir } from '../services/config-dir.js';
 
 export type {
   PricingTable,
@@ -47,12 +50,6 @@ export {
  */
 export function pricingOverridePath(): string {
   return process.env.AI_USAGE_PRICING_FILE ?? join(configDir(), 'pricing.json');
-}
-
-export function configDir(): string {
-  if (process.env.AI_USAGE_HOME) return process.env.AI_USAGE_HOME;
-  const xdg = process.env.XDG_CONFIG_HOME;
-  return xdg ? join(xdg, 'ai-usage-mcp') : join(homedir(), '.config', 'ai-usage-mcp');
 }
 
 /** Where the downloaded community price list is cached. See `./community.ts`. */
